@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Linux Helm
+Comment=APPLICATION_DESCRIPTION
+Exec=/usr/bin/linux-helm
+Icon=/usr/share/pixmaps/linux-helm.png
+Terminal=false
+Categories=Utility;
