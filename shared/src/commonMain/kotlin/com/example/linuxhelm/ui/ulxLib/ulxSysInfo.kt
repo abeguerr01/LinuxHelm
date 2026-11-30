@@ -213,3 +213,47 @@ private fun leerTemperaturas(): List<Temperatura> {
     } catch (_: Exception) { emptyList() }
     return parseTemperaturas(zonas)
 }
+
+/**
+ * Contadores de tiempo de CPU leídos de la línea `cpu` de `/proc/stat`.
+ *
+ * [idle] agrupa `idle + iowait` (el kernel los cuenta como tiempo muerto) y
+ * [total] es la suma de los 8 primeros campos. Se ignoran `guest` y
+ * `guest_nice`: ya están incluidos dentro de `user`/`nice`, sumarlos duplicaría
+ * tiempo y el porcentaje saldría bajo.
+ */
+data class CpuTicks(val idle: Long, val total: Long)
+
+/**
+ * Parsea la línea agregada de `/proc/stat`, p. ej.
+ * `cpu  2458891 51742 1941123 243740953 819402 50322 68374 0 0 0`.
+ *
+ * Devuelve null si no hay línea (fichero ausente, no Linux) o si el formato no
+ * es el esperado: nunca inventa contadores.
+ */
+fun parseCpuTicks(linea: String?): CpuTicks? {
+    val campos = linea?.trim()?.split(Regex("\\s+")) ?: return null
+    if (campos.size < 5 || campos[0] != "cpu") return null
+    val tiempos = campos.drop(1).take(8).mapNotNull { it.toLongOrNull() }
+    if (tiempos.size < 4) return null
+    val idle = tiempos[3] + tiempos.getOrElse(4) { 0L }
+    return CpuTicks(idle = idle, total = tiempos.sum())
+}
+
+/**
+ * Porcentaje de uso de CPU entre dos lecturas de `/proc/stat`.
+ *
+ * El uso es la fracción de tiempo NO ocioso transcurrido entre ambas lecturas:
+ * `100 × (1 − Δidle / Δtotal)`.
+ *
+ * Devuelve null —nunca un 0 inventado— cuando aún no hay lectura anterior
+ * (primera muestra), cuando el delta temporal es nulo, o si alguno de los dos
+ * valores es null. La primera muestra real llega en la segunda lectura.
+ */
+fun usoCpuPct(actual: CpuTicks?, anterior: CpuTicks?): Float? {
+    if (actual == null || anterior == null) return null
+    val deltaTotal = actual.total - anterior.total
+    val deltaIdle = actual.idle - anterior.idle
+    if (deltaTotal <= 0) return null
+    return ((deltaTotal - deltaIdle) * 100f / deltaTotal).coerceIn(0f, 100f)
+}

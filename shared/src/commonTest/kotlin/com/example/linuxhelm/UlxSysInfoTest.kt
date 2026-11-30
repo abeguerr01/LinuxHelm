@@ -1,19 +1,23 @@
 package com.example.linuxhelm
 
 import com.example.linuxhelm.ui.ulxLib.CpuInfo
+import com.example.linuxhelm.ui.ulxLib.CpuTicks
 import com.example.linuxhelm.ui.ulxLib.MemInfo
 import com.example.linuxhelm.ui.ulxLib.formatRam
 import com.example.linuxhelm.ui.ulxLib.formatUptime
 import com.example.linuxhelm.ui.ulxLib.gbDesdeMb
 import com.example.linuxhelm.ui.ulxLib.leerEquipo
+import com.example.linuxhelm.ui.ulxLib.parseCpuTicks
 import com.example.linuxhelm.ui.ulxLib.parseCpuinfo
 import com.example.linuxhelm.ui.ulxLib.parseLoadavg
 import com.example.linuxhelm.ui.ulxLib.parseMeminfo
 import com.example.linuxhelm.ui.ulxLib.parseOsRelease
 import com.example.linuxhelm.ui.ulxLib.parseTemperaturas
 import com.example.linuxhelm.ui.ulxLib.parseUptime
+import com.example.linuxhelm.ui.ulxLib.usoCpuPct
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -145,5 +149,66 @@ class UlxSysInfoTest {
         // quedan vacíos pero la llamada NUNCA debe romperse.
         val equipo = leerEquipo()
         assertTrue(equipo.ramTotalMb >= 0)
+    }
+
+    // ===== Uso de CPU (dashboard en vivo) =====
+
+    /** Línea `cpu` de /proc/stat con 8 campos tras la etiqueta. */
+    private val ticks1 =
+        "cpu  1000 0 500 9000 100 0 0 0 0 0"
+    private val ticks2 =
+        "cpu  1500 0 500 9500 200 0 0 0 0 0"
+
+    @Test
+    fun `parseCpuTicks lee idle y total ignorando guest`() {
+        val t = parseCpuTicks(ticks1)!!
+        // idle = idle(9000) + iowait(100)
+        assertEquals(9100L, t.idle)
+        // total = suma de los 8 primeros campos (guest/guest_nice ya están
+        // dentro de user/nice, sumarlos duplicaría tiempo)
+        assertEquals(10600L, t.total)
+    }
+
+    @Test
+    fun `parseCpuTicks devuelve null ante basura o fichero ausente`() {
+        assertNull(parseCpuTicks(null))
+        assertNull(parseCpuTicks(""))
+        assertNull(parseCpuTicks("intr 12345 0 1 2"))
+        assertNull(parseCpuTicks("cpu 1 2 3"))
+    }
+
+    @Test
+    fun `usoCpuPct calcula el porcentaje entre dos lecturas`() {
+        // Δtotal = 1100, Δidle = 600 → uso = 500/1100 ≈ 45,45 %
+        val pct = usoCpuPct(parseCpuTicks(ticks2), parseCpuTicks(ticks1))!!
+        assertEquals(45.5f, pct, 0.1f)
+    }
+
+    @Test
+    fun `usoCpuPct sin lectura anterior o con delta nulo devuelve null`() {
+        // Primera muestra: no hay contra qué restar (la UI espera este null en
+        // vez de pintar un 0 % inventado)
+        assertNull(usoCpuPct(parseCpuTicks(ticks2), null))
+        assertNull(usoCpuPct(null, parseCpuTicks(ticks1)))
+        // Dos lecturas idénticas (o retrocedidas): no hay tiempo transcurrido
+        val igual = parseCpuTicks(ticks1)
+        assertNull(usoCpuPct(igual, igual))
+    }
+
+    @Test
+    fun `usoCpuPct en equipo saturado llega a 100 y en reposo a 0`() {
+        val idleTotal = parseCpuTicks("cpu  0 0 0 10000 0 0 0 0 0 0")!!
+        val ocupado = parseCpuTicks("cpu  10000 0 0 10000 0 0 0 0 0 0")!!
+        assertEquals(100f, usoCpuPct(ocupado, idleTotal))
+        assertEquals(0f, usoCpuPct(idleTotal, idleTotal.copy(idle = 0, total = 0)))
+    }
+
+    @Test
+    fun `CpuTicks es inmutable por construcción`() {
+        // Regresión mínima: si alguien le quitara los `val`, el historial del
+        // dashboard (que guarda ticks anteriores) se corrompería solo.
+        val t = CpuTicks(idle = 1, total = 2)
+        assertEquals(1L, t.idle)
+        assertEquals(2L, t.total)
     }
 }

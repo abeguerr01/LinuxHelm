@@ -1,23 +1,33 @@
 package com.example.linuxhelm.ui.compose
 
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.example.linuxhelm.ui.ulxLib.ulxColor
 import com.example.linuxhelm.ui.ulxLib.ulxLang
 
 /**
  * Todas las pantallas navegables de la aplicación.
  *
- * [Pantalla.Principal] es la raíz: desde ahí se llega al resto y
- * desde cualquier otra se vuelve pulsando el botón de volver.
+ * [Pantalla.Principal] es la raíz: el dashboard. El resto se alcanza desde el
+ * rail lateral ([RailNavegacion]), que está siempre visible, así que no hace
+ * falta un botón "volver" en cada pantalla.
  */
 enum class Pantalla {
     Principal,
@@ -27,29 +37,102 @@ enum class Pantalla {
 }
 
 /**
- * Botón "Volver" reutilizable para las pantallas secundarias.
+ * Barra de navegación lateral fija (Material 3 `NavigationRail`).
  *
- * [onVolver] lo inyecta `App()`: ahí vive el estado de navegación, así que este
- * composable no necesita saber a qué pantalla se vuelve, solo avisar de que toca volver.
+ * Sustituye a la antigua pantalla-menú: antes, `Principal` era un portal con
+ * tres botones y cada pantalla secundaria tenía su propio botón "Volver", de
+ * modo que llegar a Configuración desde Herramientas obligaba a pasar por la
+ * principal. Con el rail todas las pantallas son un clic y el estado actual se
+ * ve siempre resaltado.
  *
- * Ejemplo de uso dentro de una pantalla:
- * ```
- * Column(...) {
- *     BotonVolver(onVolver)
- *     Spacer(modifier = Modifier.height(8.dp))
- *     // ... resto del contenido
- * }
- * ```
+ * Se pinta con [ulxColor] en vez de con los tokens por defecto de M3 (que son
+ * morados) para que el rail pertenezca a la paleta también en el tema oscuro.
+ *
+ * @param actual   pantalla visible ahora mismo (la que queda seleccionada).
+ * @param onNavigate avisa a `App()`, donde vive el estado de navegación.
  */
 @Composable
-fun BotonVolver(onVolver: () -> Unit) {
-    Button(onClick = onVolver) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp)
+fun RailNavegacion(actual: Pantalla, onNavigate: (Pantalla) -> Unit) {
+    NavigationRail(
+        containerColor = ulxColor.div1,
+        header = {
+            // Logo como ancla visual del rail: misma imagen que el icono de la
+            // barra de tareas y que la cabecera del dashboard.
+            Image(
+                painter = rememberLogoPainter(),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+            )
+        }
+    ) {
+        ItemRail(
+            pantalla = Pantalla.Principal,
+            icono = Icons.Default.Home,
+            etiqueta = ulxLang.Inicio,
+            actual = actual,
+            onNavigate = onNavigate
         )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(text = ulxLang.Volver)
+        ItemRail(
+            pantalla = Pantalla.Info,
+            icono = Icons.Default.Info,
+            etiqueta = ulxLang.Informacion,
+            actual = actual,
+            onNavigate = onNavigate
+        )
+        ItemRail(
+            pantalla = Pantalla.Tools,
+            icono = Icons.Default.Build,
+            etiqueta = ulxLang.Herramientas,
+            actual = actual,
+            onNavigate = onNavigate
+        )
+        ItemRail(
+            pantalla = Pantalla.Configuracion,
+            icono = Icons.Default.Settings,
+            etiqueta = ulxLang.Configuracion,
+            actual = actual,
+            onNavigate = onNavigate
+        )
     }
+}
+
+/**
+ * Entrada del rail: icono + etiqueta siempre visible.
+ *
+ * Los colores se pasan a mano porque `NavigationRailItemDefaults.colors()`
+ * por defecto lee de los tokens de M3 (morado en claro, rosa apagado en
+ * oscuro), no del `colorScheme` que monta `ulxColorManager`.
+ */
+@Composable
+private fun ItemRail(
+    pantalla: Pantalla,
+    icono: ImageVector,
+    etiqueta: String,
+    actual: Pantalla,
+    onNavigate: (Pantalla) -> Unit
+) {
+    val seleccionada = actual == pantalla
+    NavigationRailItem(
+        selected = seleccionada,
+        onClick = { onNavigate(pantalla) },
+        icon = {
+            Icon(imageVector = icono, contentDescription = null)
+        },
+        label = {
+            Text(
+                text = etiqueta,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1
+            )
+        },
+        colors = NavigationRailItemDefaults.colors(
+            selectedIconColor = ulxColor.primario,
+            selectedTextColor = ulxColor.primario,
+            indicatorColor = ulxColor.primarioSuave,
+            unselectedIconColor = ulxColor.textoSuave,
+            unselectedTextColor = ulxColor.textoSuave
+        )
+    )
 }

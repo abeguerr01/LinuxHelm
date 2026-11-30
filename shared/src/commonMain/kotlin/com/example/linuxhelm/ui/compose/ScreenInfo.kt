@@ -56,7 +56,7 @@ import java.io.File
 
 @Preview
 @Composable
-fun ScreenInfo(onVolver: () -> Unit = {}) {
+fun ScreenInfo() {
     val wikiUrls = mapOf(
         "apt" to "https://wiki.debian.org/Apt",
         "dnf" to "https://dnf.readthedocs.io/",
@@ -97,11 +97,8 @@ fun ScreenInfo(onVolver: () -> Unit = {}) {
             .verticalScroll(scrollPantalla),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Volver a la principal (ver BotonVolver en Screen.kt)
-        Row(modifier = Modifier.fillMaxWidth()) {
-            BotonVolver(onVolver)
-        }
-
+        // La navegación vive en el rail lateral: sin botón "volver", la
+        // pantalla empieza directamente por su título.
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(

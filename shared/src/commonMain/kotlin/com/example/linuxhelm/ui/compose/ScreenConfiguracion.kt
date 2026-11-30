@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
 
 @Preview
 @Composable
-fun ScreenConfiguracion(onVolver: () -> Unit = {}) {
+fun ScreenConfiguracion() {
     val scope = rememberCoroutineScope()
 
     var selectedLang by remember { mutableStateOf(ulxSettings.lang ?: "English") }
@@ -52,9 +52,8 @@ fun ScreenConfiguracion(onVolver: () -> Unit = {}) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Volver a la principal (ver BotonVolver en Screen.kt)
-            BotonVolver(onVolver)
-
+            // El acceso a las demás pantallas lo da el rail lateral, así que
+            // aquí ya no hay botón "volver": solo el título de la pantalla.
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
