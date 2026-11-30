@@ -18,6 +18,13 @@ import java.sql.DriverManager
  * [terminal] controla cómo se lanza:
  * - true  → en una terminal del sistema (por defecto: prompts, sudo, stdin)
  * - false → directamente, sin terminal (apps GUI: no abre una ventana inútil)
+ *
+ * [fav] marca el script como favorito (la estrella de ScreenTools). Es un
+ * booleano porque en la BD es una columna `INTEGER` 0/1 con DEFAULT 0: así
+ * todas las filas existentes ya son "no favoritas" sin necesidad de migración
+ * de datos. Se guarda en su propia columna (y no, p. ej., en un prefijo del
+ * nombre) para que `upsertScript`/`upsertSystemTool` —que solo actualizan
+ * nombre, web y modo de lanzamiento— no lo sobrescriban al re-añadir un script.
  */
 data class ScriptMeta(
     val id: Long = 0,
@@ -26,7 +33,8 @@ data class ScriptMeta(
     val website: String? = null,
     val path: String,
     val deletable: Boolean = true,
-    val terminal: Boolean = true
+    val terminal: Boolean = true,
+    val fav: Boolean = false
 )
 
 /**
@@ -84,7 +92,8 @@ object ulxDB {
                     description TEXT,
                     website TEXT,
                     path TEXT NOT NULL UNIQUE,
-                    deletable INTEGER NOT NULL DEFAULT 1
+                    deletable INTEGER NOT NULL DEFAULT 1,
+                    fav INTEGER NOT NULL DEFAULT 0
                 )
                 """.trimIndent()
             )
@@ -112,7 +121,9 @@ object ulxDB {
      * así que se comprueba con `PRAGMA table_info` y se agrega si falta.
      * Los registros existentes quedan como `deletable = 1` (editables por el
      * usuario) y `terminal = 1` (se lanzan en terminal), que es el
-     * comportamiento por defecto de siempre.
+     * comportamiento por defecto de siempre. Lo mismo con `fav = 0`: nadie
+     * tenía favoritos antes de existir la columna, así que a todas las filas
+     * antiguas les corresponde el valor por defecto.
      */
     private fun migrateScriptsTable(st: java.sql.Statement) {
         val columns = mutableSetOf<String>()
@@ -129,6 +140,11 @@ object ulxDB {
         if ("terminal" !in columns) {
             st.executeUpdate(
                 "ALTER TABLE scripts ADD COLUMN terminal INTEGER NOT NULL DEFAULT 1"
+            )
+        }
+        if ("fav" !in columns) {
+            st.executeUpdate(
+                "ALTER TABLE scripts ADD COLUMN fav INTEGER NOT NULL DEFAULT 0"
             )
         }
     }
@@ -308,13 +324,36 @@ object ulxDB {
         }
     }
 
-    /** Todos los scripts registrados, ordenados por nombre. */
+    /**
+     * Marca (o desmarca) un script como favorito.
+     *
+     * Es la única escritura de `fav`: ni `upsertScript` ni `upsertSystemTool`
+     * incluyen la columna en su `ON CONFLICT`, así que re-añadir un archivo o
+     * que `seedSystemTools()` vuelva a desplegar sus herramientas NO borra los
+     * favoritos marcados por el usuario.
+     */
+    @Synchronized
+    fun setFav(id: Long, fav: Boolean) {
+        connect()
+        connection!!.prepareStatement("UPDATE scripts SET fav = ? WHERE id = ?").use { ps ->
+            ps.setBoolean(1, fav)
+            ps.setLong(2, id)
+            ps.executeUpdate()
+        }
+    }
+
+    /**
+     * Todos los scripts registrados, ordenados por nombre.
+     *
+     * El `ORDER BY` es solo el orden "base": la UI (ScreenTools) vuelve a
+     * ordenar poniendo los favoritos primero cuando los hay.
+     */
     @Synchronized
     fun getAllScripts(): List<ScriptMeta> {
         connect()
         connection!!.createStatement().use { st ->
             st.executeQuery(
-                "SELECT id, name, description, website, path, deletable, terminal" +
+                "SELECT id, name, description, website, path, deletable, terminal, fav" +
                     " FROM scripts ORDER BY name"
             ).use { rs ->
                 val list = mutableListOf<ScriptMeta>()
@@ -326,7 +365,8 @@ object ulxDB {
                         website = rs.getString(4),
                         path = rs.getString(5),
                         deletable = rs.getBoolean(6),
-                        terminal = rs.getBoolean(7)
+                        terminal = rs.getBoolean(7),
+                        fav = rs.getBoolean(8)
                     )
                 }
                 return list

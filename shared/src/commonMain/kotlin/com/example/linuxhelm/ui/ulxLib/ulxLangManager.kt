@@ -2,7 +2,7 @@ package com.example.linuxhelm.ui.ulxLib
 
 object ulxLangManager {
     fun setSpanish(){
-        ulxLang.Volver = "Volver"
+        ulxLang.Inicio = "Inicio"
         ulxLang.Informacion = "Información"
         ulxLang.Herramientas = "Herramientas"
         ulxLang.Configuracion = "Configuración"
@@ -48,10 +48,17 @@ object ulxLangManager {
         ulxLang.Sistema = "Sistema"
         ulxLang.Escritorio = "Escritorio"
         ulxLang.Cargando = "Cargando…"
+        // Dashboard (pantalla principal)
+        ulxLang.Actividad = "Actividad reciente"
+        ulxLang.SinDatos = "Sin datos todavía"
+        // ScreenTools: búsqueda y favoritos
+        ulxLang.Buscar = "Buscar"
+        ulxLang.SinResultados = "Sin resultados"
+        ulxLang.Favorito = "Favorito"
     }
 
     fun setEnglish(){
-        ulxLang.Volver = "Back"
+        ulxLang.Inicio = "Home"
         ulxLang.Informacion = "Information"
         ulxLang.Herramientas = "Tools"
         ulxLang.Configuracion = "Configuration"
@@ -97,10 +104,17 @@ object ulxLangManager {
         ulxLang.Sistema = "System"
         ulxLang.Escritorio = "Desktop"
         ulxLang.Cargando = "Loading…"
+        // Dashboard (pantalla principal)
+        ulxLang.Actividad = "Recent activity"
+        ulxLang.SinDatos = "No data yet"
+        // ScreenTools: búsqueda y favoritos
+        ulxLang.Buscar = "Search"
+        ulxLang.SinResultados = "No matches found"
+        ulxLang.Favorito = "Favorite"
     }
 
     fun setChinese() {
-        ulxLang.Volver = "返回"
+        ulxLang.Inicio = "首页"
         ulxLang.Informacion = "信息"
         ulxLang.Herramientas = "工具"
         ulxLang.Configuracion = "配置"
@@ -146,10 +160,17 @@ object ulxLangManager {
         ulxLang.Sistema = "系统"
         ulxLang.Escritorio = "桌面环境"
         ulxLang.Cargando = "加载中…"
+        // Dashboard（主屏幕）
+        ulxLang.Actividad = "最近活动"
+        ulxLang.SinDatos = "暂无数据"
+        // ScreenTools：搜索与收藏
+        ulxLang.Buscar = "搜索"
+        ulxLang.SinResultados = "无匹配结果"
+        ulxLang.Favorito = "收藏"
     }
 
     fun setPortuguese() {
-        ulxLang.Volver = "Voltar"
+        ulxLang.Inicio = "Início"
         ulxLang.Informacion = "Informações"
         ulxLang.Herramientas = "Ferramentas"
         ulxLang.Configuracion = "Configuração"
@@ -195,6 +216,13 @@ object ulxLangManager {
         ulxLang.Sistema = "Sistema"
         ulxLang.Escritorio = "Área de trabalho"
         ulxLang.Cargando = "Carregando…"
+        // Dashboard (tela inicial)
+        ulxLang.Actividad = "Atividade recente"
+        ulxLang.SinDatos = "Sem dados ainda"
+        // ScreenTools: busca e favoritos
+        ulxLang.Buscar = "Buscar"
+        ulxLang.SinResultados = "Nenhum resultado"
+        ulxLang.Favorito = "Favorito"
     }
 
     /**

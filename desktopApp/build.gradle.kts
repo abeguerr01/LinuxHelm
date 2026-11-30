@@ -2,6 +2,7 @@ import java.io.File
 import org.gradle.api.file.RelativePath
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
     alias(libs.plugins.kotlinJvm)
@@ -53,8 +54,56 @@ compose.desktop {
                 // Maintainer del .deb: jpackage compone "vendor <debMaintainer>",
                 // así que aquí va solo el email (política Debian: "Nombre <email>")
                 debMaintainer = "71718967+abeguerr01@users.noreply.github.com"
+                // Icono PROYECTO (logo.png, 512x512) en vez del icono por
+                // defecto de jpackage: se usa para el .desktop del menú y para
+                // /usr/share/pixmaps/linux-helm.png (lo copia el spec RPM).
+                iconFile.set(
+                    rootProject.file("shared/src/commonMain/composeResources/drawable/logo.png"),
+                )
             }
         }
+    }
+}
+
+// ── RPM: .desktop en /usr/share/applications + symlink /usr/bin/linux-helm ──
+// jpackage no instala nada en /usr (solo /opt y su .desktop interno), así que
+// se inyectan dos plantillas en el --resource-dir de jpackage ANTES de que
+// ejecute: el spec RPM (linux-helm.spec) y el descriptor de menú
+// ("Linux Helm.desktop"). El plugin de Compose limpia el directorio de
+// recursos y escribe sus propios ficheros tras configureEach/doFirst, pero
+// ANTES de lanzar jpackage — por eso la copia ocurre dentro de un shim que
+// sustituye al binario jpackage real (javaHome se redirige a <shimDir>, y
+// jvmToolFile() ejecuta <shimDir>/bin/jpackage).
+tasks.withType(AbstractJPackageTask::class.java).configureEach {
+    if (name != "packageRpm") return@configureEach
+
+    val jpackageTemplatesPath = rootProject.layout.projectDirectory
+        .dir("desktopApp/jpackage").asFile.absolutePath
+    val jpackageShimDir = layout.buildDirectory.dir("compose/jpackageShim")
+
+    // Editar las plantillas invalida la caché de configuración / re-ejecuta.
+    inputs.dir(jpackageTemplatesPath)
+
+    doFirst {
+        val shimDir = jpackageShimDir.get().asFile
+        val realJpackage = File(javaHome.get(), "bin/jpackage")
+
+        // Plantilla del shim: sustituye los placeholders y la hace ejecutable.
+        val shim = File(shimDir, "bin/jpackage")
+        shim.parentFile.mkdirs()
+        shim.writeText(
+            File("$jpackageTemplatesPath/jpackage-shim.sh")
+                .readText()
+                .replace("@REAL_JPACKAGE@", realJpackage.absolutePath)
+                .replace("@TEMPLATES_DIR@", jpackageTemplatesPath),
+        )
+        shim.setExecutable(true)
+
+        // javaHome.get() aquí sigue siendo el JDK real del sistema (jvmToolFile()
+        // ya lo resolvió). Lo redirigimos al shim: el plugin ejecutará
+        // <shimDir>/bin/jpackage en su lugar (initState() no lee javaHome,
+        // solo javaRuntimePropertiesFile, así que es seguro).
+        javaHome.set(shimDir.absolutePath)
     }
 }
 

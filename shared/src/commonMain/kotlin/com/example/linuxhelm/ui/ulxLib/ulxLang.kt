@@ -6,7 +6,7 @@ package com.example.linuxhelm.ui.ulxLib
  * Los nombres de las variables están en castellano pero se inicializa en Inglés.
  */
 object ulxLang {
-    var Volver = "Back"
+    var Inicio = "Home"
     var Informacion = "Information"
     var Herramientas = "Tools"
     var Configuracion = "Configuration"
@@ -22,12 +22,18 @@ object ulxLang {
     var Claro = "Light"
     var Oscuro = "Dark"
     var Escala = "Interface scale"
+    // Dashboard (pantalla principal): tarjetas en vivo y gráficas
+    var Actividad = "Recent activity"
+    var SinDatos = "No data yet"
     // ScreenTools
     var AniadirScript = "Add script"
     var Aniadir = "Add"
     var Nombre = "Name"
     var SitioWeb = "Website (optional)"
     var SinScripts = "No scripts added yet"
+    var Buscar = "Search"
+    var SinResultados = "No matches found"
+    var Favorito = "Favorite"
     var ArchivoNoEncontrado = "File not found at the registered path"
     var SinPermisoEjecucion = "The file has no execute permission (+x)"
     var Quitar = "Remove"

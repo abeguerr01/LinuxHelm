@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.example.linuxhelm.ui.compose.rememberLogoPainter
 import com.example.linuxhelm.ui.ulxLib.ulxSettings
 
 fun main() {
@@ -30,10 +31,16 @@ fun main() {
             ventana.size = DpSize(1150.dp * escala, 760.dp * escala)
         }
 
+        // Icono de la VENTANA: es lo que aparece en la barra de tareas, en el
+        // conmutador (alt+tab) y en el panel. (`iconFile` del build.gradle solo
+        // vale para el .desktop del menú de aplicaciones, no para esto.)
+        val icono = rememberLogoPainter()
+
         Window(
             onCloseRequest = ::exitApplication,
             title = "Linux Helm",
             state = ventana,
+            icon = icono,
         ) {
             App()
         }

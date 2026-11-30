@@ -18,7 +18,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -26,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,12 +75,16 @@ private data class AddDialogState(
 
 @Preview
 @Composable
-fun ScreenTools(onVolver: () -> Unit = {}) {
+fun ScreenTools() {
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
 
     // Scripts registrados en la BD (la fuente de verdad: sobreviven a reinicios)
     var scripts by remember { mutableStateOf(emptyList<ScriptMeta>()) }
+
+    // Texto del buscador. Se filtra en cada recomposición (son docenas de filas
+    // como mucho) en vez de en un efecto: no hay nada que asincronizar.
+    var busqueda by remember { mutableStateOf("") }
 
     // Se comprueba al abrir la pantalla: si el script no está, aviso y sin "Ejecutar".
     var missingPaths by remember { mutableStateOf(emptySet<String>()) }
@@ -144,6 +152,42 @@ fun ScreenTools(onVolver: () -> Unit = {}) {
         }
     }
 
+    /**
+     * Alterna la estrella de favorito: escribe en la BD y recarga la lista
+     * desde ahí (la BD es la fuente de verdad; no se toca el estado local a
+     * mano para que no se desincronice si falla la escritura).
+     */
+    fun toggleFav(meta: ScriptMeta) {
+        scope.launch {
+            withContext(Dispatchers.IO) { ulxDB.setFav(meta.id, !meta.fav) }
+            reloadScripts()
+        }
+    }
+
+    /**
+     * Lista visible: filtro de búsqueda + orden con los favoritos primero.
+     *
+     * - El filtro mira nombre y descripción, sin distinguir mayúsculas: buscar
+     *   "disk" debe encontrar "Disk usage analyzer".
+     * - Los favoritos se agrupan arriba en cualquier circunstancia (también
+     *   mientras se teclea), así el usuario siempre los tiene a la vista sin
+     *   tener que hacer scroll hasta su posición alfabética.
+     * - Dentro de cada grupo se ordena por nombre (el `ORDER BY` de la BD se
+     *   rehace aquí porque el filtro y la reordenación lo invalidan).
+     */
+    val visibles = scripts
+        .filter { meta ->
+            val q = busqueda.trim()
+            q.isEmpty() ||
+                meta.name.contains(q, ignoreCase = true) ||
+                (!meta.description.isNullOrBlank() &&
+                    meta.description.contains(q, ignoreCase = true))
+        }
+        .sortedWith(
+            compareByDescending<ScriptMeta> { it.fav }
+                .thenBy { it.name.lowercase() }
+        )
+
     Column(
         modifier = Modifier
             .background(ulxColor.fondo)
@@ -152,17 +196,47 @@ fun ScreenTools(onVolver: () -> Unit = {}) {
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Volver a la principal (ver BotonVolver en Screen.kt)
-        Row(modifier = Modifier.fillMaxWidth()) {
-            BotonVolver(onVolver)
-        }
-
+        // La navegación la da el rail lateral: aquí solo el título.
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
             text = ulxLang.Herramientas,
             style = MaterialTheme.typography.headlineSmall,
             color = ulxColor.texto
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // ===== Buscador =====
+        // Filtra por nombre y descripción (ver `visibles`). El icono de
+        // lupa va a la izquierda para no ocupar el ancho de una acción.
+        OutlinedTextField(
+            value = busqueda,
+            onValueChange = { busqueda = it },
+            label = { Text(ulxLang.Buscar) },
+            singleLine = true,
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = ulxColor.textoSuave
+                )
+            },
+            // Colores a mano para que el campo pertenezca a la paleta: los
+            // por defecto de M3 cogen del colorScheme (que ya está ajustado),
+            // pero el borde inactivo lo queremos exactamente en `borde`.
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = ulxColor.primario,
+                unfocusedBorderColor = ulxColor.borde,
+                focusedLabelColor = ulxColor.primario,
+                unfocusedLabelColor = ulxColor.textoSuave,
+                focusedTextColor = ulxColor.texto,
+                unfocusedTextColor = ulxColor.texto,
+                cursorColor = ulxColor.primario,
+                focusedLeadingIconColor = ulxColor.primario,
+                unfocusedLeadingIconColor = ulxColor.textoSuave
+            ),
+            modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -205,6 +279,19 @@ fun ScreenTools(onVolver: () -> Unit = {}) {
                     .padding(horizontal = 24.dp, vertical = 16.dp)
             )
 
+            // Hay scripts pero ninguno pasa el filtro: no es un error de la
+            // BD, así que el aviso es "sin resultados" y no "sin scripts".
+            visibles.isEmpty() -> Text(
+                text = ulxLang.SinResultados,
+                style = MaterialTheme.typography.bodyMedium,
+                color = ulxColor.textoSuave,
+                modifier = Modifier
+                    .padding(top = 24.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ulxColor.div1)
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
+            )
+
             // Lista con scroll y altura máxima, como el expander de ScreenInfo
             else -> Column(
                 modifier = Modifier
@@ -212,7 +299,7 @@ fun ScreenTools(onVolver: () -> Unit = {}) {
                     .heightIn(max = 400.dp)
                     .verticalScroll(scrollState)
             ) {
-                scripts.forEachIndexed { index, meta ->
+                visibles.forEachIndexed { index, meta ->
                     ScriptItem(
                         meta = meta,
                         isMissing = meta.path in missingPaths,
@@ -224,13 +311,14 @@ fun ScreenTools(onVolver: () -> Unit = {}) {
                                 reloadScripts()
                             }
                         },
+                        onToggleFav = { toggleFav(meta) },
                         onOpenWeb = {
                             val url = if (meta.website!!.startsWith("http"))
                                 meta.website else "https://" + meta.website
                             uriHandler.openUri(url)
                         }
                     )
-                    if (index < scripts.lastIndex) {
+                    if (index < visibles.lastIndex) {
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
@@ -351,6 +439,9 @@ fun ScreenTools(onVolver: () -> Unit = {}) {
  *   Las herramientas incluidas de serie no la tienen: no se pueden borrar.
  * - El botón de borrar (papelera) quita el registro de la BD, pero NO borra
  *   el archivo en disco: el usuario puede volver a añadirlo cuando quiera.
+ * - La estrella de favorito aparece SIEMPRE (también en las herramientas de
+ *   serie): marcar favorito es una preferencia de visualización, no una
+ *   modificación del registro, así que no está condicionada a `deletable`.
  */
 @Composable
 private fun ScriptItem(
@@ -359,6 +450,7 @@ private fun ScriptItem(
     isNoExec: Boolean,
     onRun: () -> Unit,
     onRemove: () -> Unit,
+    onToggleFav: () -> Unit,
     onOpenWeb: () -> Unit
 ) {
     Row(
@@ -369,6 +461,20 @@ private fun ScriptItem(
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Estrella de favorito: SIEMPRE la primera cosa de la fila, para que
+        // al escanear la lista se distinga de un vistazo qué está marcado.
+        // Material 3 solo trae `Star` en relleno (no hay "StarBorder" en el
+        // conjunto core), así que "vacía" es la misma estrella sin rellenar.
+        IconButton(onClick = onToggleFav) {
+            Icon(
+                imageVector = if (meta.fav) Icons.Default.Star else Icons.Outlined.Star,
+                contentDescription = ulxLang.Favorito,
+                tint = if (meta.fav) ulxColor.aviso else ulxColor.textoSuave
+            )
+        }
+
+        Spacer(modifier = Modifier.width(4.dp))
+
         Column(modifier = Modifier.weight(1f)) {
             Text(meta.name, style = MaterialTheme.typography.titleSmall)
             if (!meta.description.isNullOrBlank()) {
