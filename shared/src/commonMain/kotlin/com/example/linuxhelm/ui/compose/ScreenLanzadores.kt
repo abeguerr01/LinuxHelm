@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.linuxhelm.ui.ulxComponentes.ColumnConBarra
 import com.example.linuxhelm.ui.ulxLib.CamposEdicion
 import com.example.linuxhelm.ui.ulxLib.EntradaDesktop
 import com.example.linuxhelm.ui.ulxLib.ResultadoOperacion
@@ -56,6 +57,7 @@ import com.example.linuxhelm.ui.ulxLib.borrarLanzador
 import com.example.linuxhelm.ui.ulxLib.cargarLanzadores
 import com.example.linuxhelm.ui.ulxLib.cargarIconoBitmap
 import com.example.linuxhelm.ui.ulxLib.guardarEdicion
+import com.example.linuxhelm.ui.ulxLib.limpiarCacheListadosIconos
 import com.example.linuxhelm.ui.ulxLib.openScriptDirect
 import com.example.linuxhelm.ui.ulxLib.ulxDB
 import com.example.linuxhelm.ui.ulxLib.ulxColor
@@ -94,6 +96,10 @@ fun ScreenLanzadores() {
 
     /** Recarga el listado desde disco (IO). */
     fun recargar() {
+        // Pueden haberse creado iconos nuevos en esta recarga (p. ej. con
+        // ulxDotDesktopCreator): la caché de listados de directorios, si no,
+        // no vería los ficheros recién escritos hasta reiniciar.
+        limpiarCacheListadosIconos()
         cargando = true
         scope.launch {
             val lista = withContext(Dispatchers.IO) { cargarLanzadores() }
@@ -125,7 +131,8 @@ fun ScreenLanzadores() {
             ResultadoOperacion.Error -> error
         }
 
-    Column(
+    ColumnConBarra(
+        state = scrollState,
         modifier = Modifier
             .background(ulxColor.fondo)
             .safeContentPadding()
@@ -276,10 +283,12 @@ fun ScreenLanzadores() {
             onDismissRequest = { editando = null },
             title = { Text("${ulxLang.Editar} · ${entrada.nombre}") },
             text = {
-                Column(
+                val cuerpoScroll = rememberScrollState()
+                ColumnConBarra(
+                    state = cuerpoScroll,
                     modifier = Modifier
                         .heightIn(max = 380.dp)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(cuerpoScroll)
                 ) {
                     Text(
                         text = entrada.ruta,
@@ -351,7 +360,13 @@ fun ScreenLanzadores() {
             onDismissRequest = { borrando = null },
             title = { Text(ulxLang.Borrar) },
             text = {
-                Column {
+                val borradoScroll = rememberScrollState()
+                ColumnConBarra(
+                    state = borradoScroll,
+                    modifier = Modifier
+                        .heightIn(max = 300.dp)
+                        .verticalScroll(borradoScroll)
+                ) {
                     Text(ulxLang.BorradoConfirmar)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
@@ -405,7 +420,17 @@ fun ScreenLanzadores() {
         AlertDialog(
             onDismissRequest = { sinHerramienta = false },
             title = { Text(ulxLang.SinHerramientaCrear) },
-            text = { Text(ulxLang.SinHerramientaCrearDetalle) },
+            text = {
+                val detalleScroll = rememberScrollState()
+                ColumnConBarra(
+                    state = detalleScroll,
+                    modifier = Modifier
+                        .heightIn(max = 300.dp)
+                        .verticalScroll(detalleScroll)
+                ) {
+                    Text(ulxLang.SinHerramientaCrearDetalle)
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { sinHerramienta = false }) {
                     Text(ulxLang.Cerrar)
@@ -420,7 +445,17 @@ fun ScreenLanzadores() {
         AlertDialog(
             onDismissRequest = { aviso = null },
             title = { Text(ulxLang.Lanzadores) },
-            text = { Text(mensaje) },
+            text = {
+                val avisoScroll = rememberScrollState()
+                ColumnConBarra(
+                    state = avisoScroll,
+                    modifier = Modifier
+                        .heightIn(max = 300.dp)
+                        .verticalScroll(avisoScroll)
+                ) {
+                    Text(mensaje)
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { aviso = null }) {
                     Text(ulxLang.Cerrar)
@@ -481,12 +516,18 @@ private fun IconoFila(icono: ImageBitmap?, nombre: String) {
         .clip(RoundedCornerShape(8.dp))
 
     if (icono != null) {
-        Image(
-            bitmap = icono,
-            contentDescription = nombre,
-            contentScale = ContentScale.Fit,
-            modifier = caja
-        )
+        Box(modifier = caja, contentAlignment = Alignment.Center) {
+            Image(
+                bitmap = icono,
+                contentDescription = nombre,
+                contentScale = ContentScale.Fit,
+                // Margen interior: los iconos de tema van casi a sangre y
+                // pegados al marco "no caben" en el cuadro.
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(3.dp)
+            )
+        }
     } else {
         Box(
             modifier = caja.background(ulxColor.primarioSuave),
@@ -516,13 +557,17 @@ private fun FilaLanzador(
     onEditar: () -> Unit,
     onBorrar: () -> Unit
 ) {
-    // Icono del .desktop: se resuelve y decodifica en IO; mientras tanto (o
-    // si no hay/cifra mal) se pinta el placeholder con la inicial.
-    var icono by remember(entrada.icono) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(entrada.icono) {
+    // Icono del .desktop: X-Icon-Path (ruta literal) manda; si no lo trae,
+    // se resuelve y decodifica en IO el Icon=. Mientras tanto (o si no hay/
+    // cifra mal) se pinta el placeholder con la inicial.
+    var icono by remember(entrada.icono, entrada.iconoDirecto) {
+        mutableStateOf<ImageBitmap?>(null)
+    }
+    LaunchedEffect(entrada.icono, entrada.iconoDirecto) {
         val nombre = entrada.icono
-        icono = if (nombre.isNullOrBlank()) null
-        else withContext(Dispatchers.IO) { cargarIconoBitmap(nombre) }
+        val directa = entrada.iconoDirecto
+        icono = if (nombre.isNullOrBlank() && directa.isNullOrBlank()) null
+        else withContext(Dispatchers.IO) { cargarIconoBitmap(nombre, directa) }
     }
 
     Row(

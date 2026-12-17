@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContentPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.linuxhelm.ui.ulxComponentes.ColumnConBarra
 import com.example.linuxhelm.ui.ulxComponentes.MenuSelector
 import com.example.linuxhelm.ui.ulxLib.ulxColor
 import com.example.linuxhelm.ui.ulxLib.ulxLang
@@ -43,11 +46,17 @@ fun ScreenConfiguracion() {
 
     val selectedThemeLabel = if (themeKey == "dark") ulxLang.Oscuro else ulxLang.Claro
 
-    Column(
+    // En ventanas bajas (o con escala 200%) los tres ajustes no caben:
+    // sin esto el contenido se cortaba y no había forma de verlo entero.
+    val scrollState = rememberScrollState()
+
+    ColumnConBarra(
+        state = scrollState,
         modifier = Modifier
             .background(ulxColor.fondo)
             .safeContentPadding()
             .fillMaxSize()
+            .verticalScroll(scrollState)
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

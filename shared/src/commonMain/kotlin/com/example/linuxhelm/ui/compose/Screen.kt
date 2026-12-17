@@ -2,7 +2,9 @@ package com.example.linuxhelm.ui.compose
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
@@ -20,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.example.linuxhelm.ui.ulxComponentes.ColumnConBarra
 import com.example.linuxhelm.ui.ulxLib.ulxColor
 import com.example.linuxhelm.ui.ulxLib.ulxLang
 
@@ -69,41 +72,50 @@ fun RailNavegacion(actual: Pantalla, onNavigate: (Pantalla) -> Unit) {
             )
         }
     ) {
-        ItemRail(
-            pantalla = Pantalla.Principal,
-            icono = Icons.Default.Home,
-            etiqueta = ulxLang.Inicio,
-            actual = actual,
-            onNavigate = onNavigate
-        )
-        ItemRail(
-            pantalla = Pantalla.Info,
-            icono = Icons.Default.Info,
-            etiqueta = ulxLang.Informacion,
-            actual = actual,
-            onNavigate = onNavigate
-        )
-        ItemRail(
-            pantalla = Pantalla.Lanzadores,
-            icono = Icons.AutoMirrored.Filled.List,
-            etiqueta = ulxLang.LanzadoresCorto,
-            actual = actual,
-            onNavigate = onNavigate
-        )
-        ItemRail(
-            pantalla = Pantalla.Tools,
-            icono = Icons.Default.Build,
-            etiqueta = ulxLang.Herramientas,
-            actual = actual,
-            onNavigate = onNavigate
-        )
-        ItemRail(
-            pantalla = Pantalla.Configuracion,
-            icono = Icons.Default.Settings,
-            etiqueta = ulxLang.Configuracion,
-            actual = actual,
-            onNavigate = onNavigate
-        )
+        // Con la escala de interfaz al 200% los cinco accesos no caben en
+        // ventanas bajas: el rail se desplaza y lleva su barra como el resto
+        // (si cabe, la barra no se pinta).
+        val scrollRail = rememberScrollState()
+        ColumnConBarra(
+            state = scrollRail,
+            modifier = Modifier.verticalScroll(scrollRail)
+        ) {
+            ItemRail(
+                pantalla = Pantalla.Principal,
+                icono = Icons.Default.Home,
+                etiqueta = ulxLang.Inicio,
+                actual = actual,
+                onNavigate = onNavigate
+            )
+            ItemRail(
+                pantalla = Pantalla.Info,
+                icono = Icons.Default.Info,
+                etiqueta = ulxLang.Informacion,
+                actual = actual,
+                onNavigate = onNavigate
+            )
+            ItemRail(
+                pantalla = Pantalla.Lanzadores,
+                icono = Icons.AutoMirrored.Filled.List,
+                etiqueta = ulxLang.LanzadoresCorto,
+                actual = actual,
+                onNavigate = onNavigate
+            )
+            ItemRail(
+                pantalla = Pantalla.Tools,
+                icono = Icons.Default.Build,
+                etiqueta = ulxLang.Herramientas,
+                actual = actual,
+                onNavigate = onNavigate
+            )
+            ItemRail(
+                pantalla = Pantalla.Configuracion,
+                icono = Icons.Default.Settings,
+                etiqueta = ulxLang.Configuracion,
+                actual = actual,
+                onNavigate = onNavigate
+            )
+        }
     }
 }
 

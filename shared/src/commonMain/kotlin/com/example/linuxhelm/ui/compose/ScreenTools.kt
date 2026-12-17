@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.linuxhelm.ui.ulxComponentes.ColumnConBarra
 import com.example.linuxhelm.ui.ulxLib.ScriptMeta
 import com.example.linuxhelm.ui.ulxLib.needsExecuteBit
 import com.example.linuxhelm.ui.ulxLib.openScriptDirect
@@ -100,6 +101,9 @@ fun ScreenTools() {
     var errorAlEjecutar by remember { mutableStateOf<String?>(null) }
 
     val scrollState = rememberScrollState()
+    // Scroll de la columna entera: en ventanas bajas (o con escala grande)
+    // título + buscador + lista no caben y antes se cortaban sin remedio
+    val scrollPantalla = rememberScrollState()
 
     /**
      * Recarga la lista desde la BD y comprueba en disco qué scripts ya no existen
@@ -188,12 +192,14 @@ fun ScreenTools() {
                 .thenBy { it.name.lowercase() }
         )
 
-    Column(
+    ColumnConBarra(
+        state = scrollPantalla,
         modifier = Modifier
             .background(ulxColor.fondo)
             .safeContentPadding()
             .fillMaxSize()
-            .padding(8.dp),
+            .padding(8.dp)
+            .verticalScroll(scrollPantalla),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // La navegación la da el rail lateral: aquí solo el título.
@@ -293,7 +299,8 @@ fun ScreenTools() {
             )
 
             // Lista con scroll y altura máxima, como el expander de ScreenInfo
-            else -> Column(
+            else -> ColumnConBarra(
+                state = scrollState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 400.dp)
@@ -332,7 +339,13 @@ fun ScreenTools() {
             onDismissRequest = { addDialog = null },
             title = { Text(ulxLang.AniadirScript) },
             text = {
-                Column {
+                val cuerpoScroll = rememberScrollState()
+                ColumnConBarra(
+                    state = cuerpoScroll,
+                    modifier = Modifier
+                        .heightIn(max = 340.dp)
+                        .verticalScroll(cuerpoScroll)
+                ) {
                     Text(
                         text = state.path,
                         style = MaterialTheme.typography.bodySmall,
@@ -398,7 +411,17 @@ fun ScreenTools() {
         AlertDialog(
             onDismissRequest = { noTerminal = false },
             title = { Text(ulxLang.SinTerminal) },
-            text = { Text(ulxLang.SinTerminalDetalle) },
+            text = {
+                val detalleScroll = rememberScrollState()
+                ColumnConBarra(
+                    state = detalleScroll,
+                    modifier = Modifier
+                        .heightIn(max = 300.dp)
+                        .verticalScroll(detalleScroll)
+                ) {
+                    Text(ulxLang.SinTerminalDetalle)
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { noTerminal = false }) {
                     Text(ulxLang.Cerrar)
@@ -413,9 +436,17 @@ fun ScreenTools() {
             onDismissRequest = { errorAlEjecutar = null },
             title = { Text(ulxLang.ErrorAlEjecutar) },
             text = {
-                Text(
-                    text = "${File(ruta).name}\n\n" + ulxLang.ErrorAlEjecutarDetalle
-                )
+                val errorScroll = rememberScrollState()
+                ColumnConBarra(
+                    state = errorScroll,
+                    modifier = Modifier
+                        .heightIn(max = 300.dp)
+                        .verticalScroll(errorScroll)
+                ) {
+                    Text(
+                        text = "${File(ruta).name}\n\n" + ulxLang.ErrorAlEjecutarDetalle
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = { errorAlEjecutar = null }) {

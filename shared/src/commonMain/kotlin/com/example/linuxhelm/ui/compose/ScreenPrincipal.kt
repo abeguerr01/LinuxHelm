@@ -33,6 +33,7 @@ import com.example.linuxhelm.ui.ulxLib.formatUptime
 import com.example.linuxhelm.ui.ulxLib.gbDesdeMb
 import com.example.linuxhelm.ui.ulxLib.ulxColor
 import com.example.linuxhelm.ui.ulxLib.ulxLang
+import com.example.linuxhelm.ui.ulxComponentes.ColumnConBarra
 import com.example.linuxhelm.ui.ulxLib.ulxMetrics
 import kotlin.math.roundToInt
 
@@ -59,7 +60,8 @@ fun ScreenPrincipal() {
 
     val scrollState = rememberScrollState()
 
-    Column(
+    ColumnConBarra(
+        state = scrollState,
         modifier = Modifier
             .background(ulxColor.fondo)
             .safeContentPadding()

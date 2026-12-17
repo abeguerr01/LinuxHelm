@@ -102,8 +102,12 @@ solo lectura)
 - Listado de los `.desktop` de `/usr/share/applications`, `/usr/local/share/applications`,
   `~/.local/share/applications` y exportaciones de Flatpak (el usuario manda sobre el
   sistema, como la propia escritoria), con buscador por nombre/comando/id.
-- Cada fila muestra el **icono** del acceso (`Icon=` resuelto en los directorios XDG y
-  el árbol de temas; PNG y SVG rasterizado con skia; si no hay, la inicial del nombre).
+- Cada fila muestra el **icono** del acceso: `X-Icon-Path=` si el `.desktop` lo trae
+  (ruta literal al fichero, p. ej. JetBrains), si no `Icon=` resuelto con el orden del
+  escritorio —**tema activo** (config de GTK/KDE) → `hicolor` → resto de temas— en los
+  directorios XDG (PNG y SVG rasterizado con skia a 128 px, vectores y tamaños grandes
+  primero); si falta el tema activo se sigue con el siguiente, y si no hay icono en
+  ningún sitio, la inicial del nombre.
 - Editar `Name`, `Comment`, `Exec`, `Icon` y `Categories` reescribiendo **solo** esas
   claves de `[Desktop Entry]` (resto del fichero intacto); el usuario escribe directo y lo
   del sistema con `pkexec` (un solo diálogo de contraseña).

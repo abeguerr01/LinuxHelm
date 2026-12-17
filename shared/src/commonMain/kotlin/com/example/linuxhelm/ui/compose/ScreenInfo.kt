@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.linuxhelm.ui.ulxComponentes.ColumnConBarra
 import com.example.linuxhelm.ui.ulxLib.EquipoInfo
 import com.example.linuxhelm.ui.ulxLib.formatRam
 import com.example.linuxhelm.ui.ulxLib.formatUptime
@@ -88,7 +89,8 @@ fun ScreenInfo() {
         equipo = withContext(Dispatchers.IO) { leerEquipo() }
     }
 
-    Column(
+    ColumnConBarra(
+        state = scrollPantalla,
         modifier = Modifier
             .background(ulxColor.fondo)
             .safeContentPadding()
@@ -208,7 +210,8 @@ fun ScreenInfo() {
                 enter = expandVertically(),
                 exit = shrinkVertically()
             ) {
-                Column(
+                ColumnConBarra(
+                    state = scrollState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 300.dp)

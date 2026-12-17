@@ -4,8 +4,11 @@ import com.example.linuxhelm.ui.ulxLib.CamposEdicion
 import com.example.linuxhelm.ui.ulxLib.aplicarEdicion
 import com.example.linuxhelm.ui.ulxLib.cargarIconoBitmap
 import com.example.linuxhelm.ui.ulxLib.esDeUsuario
+import com.example.linuxhelm.ui.ulxLib.limpiarCacheListadosIconos
 import com.example.linuxhelm.ui.ulxLib.parseLanzador
 import com.example.linuxhelm.ui.ulxLib.resolverRutaIcono
+import com.example.linuxhelm.ui.ulxLib.rutaIconoCacheada
+import com.example.linuxhelm.ui.ulxLib.temaIconoActivoEn
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
@@ -106,7 +109,22 @@ class UlxDesktopTest {
         assertNull(e.comentario)
         assertNull(e.exec)
         assertNull(e.icono)
+        assertNull(e.iconoDirecto)
         assertNull(e.categorias)
+    }
+
+    @Test
+    fun `parseLanzador lee X-Icon-Path como ruta literal al icono`() {
+        // Campo no estándar pero real (JetBrains): ruta absoluta al fichero
+        // del icono, dentro de la sección [Desktop Entry].
+        val e = parseLanzador(
+            "[Desktop Entry]\nType=Application\nName=JetBrains\n" +
+                "Icon=jetbrains-toolbox\n" +
+                "X-Icon-Path=/home/u/.local/share/icons/hicolor/scalable/apps/jb.svg",
+            "jb.desktop", "/x/jb.desktop", true
+        )!!
+        assertEquals("/home/u/.local/share/icons/hicolor/scalable/apps/jb.svg", e.iconoDirecto)
+        assertEquals("jetbrains-toolbox", e.icono)
     }
 
     // ===== aplicarEdicion =====
@@ -267,10 +285,163 @@ class UlxDesktopTest {
     }
 
     @Test
+    fun `limpiarCacheListadosIconos hace ver los iconos creados tras recargar`() {
+        val raiz = dirTemporal()
+        try {
+            val apps = File(raiz, "tema/48x48/apps").apply { mkdirs() }
+            File(apps, "primero.png").writeBytes(byteArrayOf(1))
+            assertEquals("primero.png", resolverRutaIcono("primero", listOf(raiz))?.name)
+
+            // Un icono creado DESPUÉS de listar el directorio (p. ej. por
+            // ulxDotDesktopCreator) no se ve mientras la caché de listados
+            // siga intacta: es el comportamiento deliberado que acelera la
+            // búsqueda y por lo que existe limpiar la caché al recargar.
+            val segundo = File(apps, "segundo.png")
+            segundo.writeBytes(byteArrayOf(1))
+            assertNull(resolverRutaIcono("segundo", listOf(raiz)))
+
+            limpiarCacheListadosIconos()
+            assertEquals("segundo.png", resolverRutaIcono("segundo", listOf(raiz))?.name)
+        } finally {
+            limpiarCacheListadosIconos()
+            raiz.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `resolverRutaIcono con nada que buscar devuelve null`() {
         assertNull(resolverRutaIcono(""))
         assertNull(resolverRutaIcono("   "))
         assertNull(resolverRutaIcono("x", listOf(File("/no/existe/por-aqui"))))
+    }
+
+    @Test
+    fun `resolverRutaIcono prefiere el tema activo y si este no lo trae usa hicolor`() {
+        val raiz = dirTemporal()
+        try {
+            // Tres temas con el mismo icono (Adwaita < hicolor < MiTema en orden
+            // alfabético: si ganara lo alfabético, Adwaita iría primero)
+            for (tema in listOf("Adwaita", "MiTema", "hicolor")) {
+                val apps = File(raiz, "$tema/48x48/apps").apply { mkdirs() }
+                File(apps, "app.png").writeBytes(byteArrayOf(1))
+            }
+
+            // 1) El tema activo manda (aunque su nombre vaya el último)
+            assertEquals(
+                File(raiz, "MiTema/48x48/apps/app.png").path,
+                resolverRutaIcono("app", listOf(raiz), temaActivo = "MiTema")?.path
+            )
+
+            // 2) Si al tema activo le falta el icono → hicolor (la reserva de
+            //    la spec), no el primer tema alfabético
+            File(raiz, "MiTema/48x48/apps/app.png").delete()
+            assertEquals(
+                File(raiz, "hicolor/48x48/apps/app.png").path,
+                resolverRutaIcono("app", listOf(raiz), temaActivo = "MiTema")?.path
+            )
+
+            // 3) Sin hicolor → el resto de temas instalados
+            File(raiz, "hicolor/48x48/apps/app.png").delete()
+            assertEquals(
+                File(raiz, "Adwaita/48x48/apps/app.png").path,
+                resolverRutaIcono("app", listOf(raiz), temaActivo = "MiTema")?.path
+            )
+
+            // 4) El tema activo ni siquiera estar instalado → se sigue igual
+            assertEquals(
+                File(raiz, "Adwaita/48x48/apps/app.png").path,
+                resolverRutaIcono("app", listOf(raiz), temaActivo = "Tela-dark")?.path
+            )
+        } finally {
+            raiz.deleteRecursively()
+        }
+    }
+
+    // ===== temaIconoActivo (configuración del escritorio) =====
+
+    @Test
+    fun `temaIconoActivoEn lee el tema de GTK3 o GTK4`() {
+        val config = dirTemporal()
+        try {
+            // Sin configuración → null (la app sigue con hicolor)
+            assertNull(temaIconoActivoEn(config))
+
+            File(config, "gtk-3.0").mkdirs()
+            File(config, "gtk-3.0/settings.ini").writeText(
+                "[Settings]\ngtk-application-prefer-dark-theme=1\n" +
+                    "gtk-icon-theme-name=Papirus-Dark\n"
+            )
+            assertEquals("Papirus-Dark", temaIconoActivoEn(config))
+
+            // GTK4 sin settings.ini de GTK3
+            val soloGtk4 = dirTemporal()
+            try {
+                File(soloGtk4, "gtk-4.0").mkdirs()
+                File(soloGtk4, "gtk-4.0/settings.ini").writeText(
+                    "[Settings]\ngtk-icon-theme-name=Yaru\n"
+                )
+                assertEquals("Yaru", temaIconoActivoEn(soloGtk4))
+            } finally {
+                soloGtk4.deleteRecursively()
+            }
+        } finally {
+            config.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `temaIconoActivoEn lee el tema de KDE en kdeglobals`() {
+        val config = dirTemporal()
+        try {
+            File(config, "kdeglobals").writeText(
+                "[KDE]\nWidgetStyle=Oxygen\n\n" +
+                    "[Icon Theme]\nName=Breeze\nComment=Default\n"
+            )
+            assertEquals("Breeze", temaIconoActivoEn(config))
+
+            // La sección [Icon Theme] es la que vale: otro Name no cuenta
+            val otro = dirTemporal()
+            try {
+                File(otro, "kdeglobals").writeText("[Desktop Entry]\nName=Mi App\n")
+                assertNull(temaIconoActivoEn(otro))
+            } finally {
+                otro.deleteRecursively()
+            }
+        } finally {
+            config.deleteRecursively()
+        }
+    }
+
+    // ===== rutaIconoCacheada (prioridad de X-Icon-Path) =====
+
+    @Test
+    fun `rutaIconoCacheada da prioridad a X-Icon-Path si el fichero existe`() {
+        val tmp = File.createTempFile("lh-iconpath", ".png")
+        try {
+            // La ruta literal del .desktop manda sobre la búsqueda por nombre…
+            assertEquals(
+                tmp.absolutePath,
+                rutaIconoCacheada("nombre-que-no-existe-xyz", tmp.absolutePath)
+            )
+            // …incluso aunque el .desktop no traiga Icon=…
+            assertEquals(tmp.absolutePath, rutaIconoCacheada(null, tmp.absolutePath))
+            // …y sobre un Icon= que sí se sabría resolver.
+            assertEquals(tmp.absolutePath, rutaIconoCacheada("firefox", tmp.absolutePath))
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    @Test
+    fun `rutaIconoCacheada con X-Icon-Path inexistente cae a la busqueda por nombre`() {
+        val tmp = File.createTempFile("lh-iconpath-fantasma", ".png")
+        val fantasma = tmp.absolutePath
+        tmp.delete() // el fichero que declara el .desktop ya no está
+
+        // Sin nombre no hay nada que buscar → null (nunca un error)
+        assertNull(rutaIconoCacheada(null, fantasma))
+        // Con nombre se sigue buscando como siempre (aquí, tampoco existe)
+        assertNull(rutaIconoCacheada("sin-icono-xyz-987", fantasma))
     }
 
     // ===== cargarIconoBitmap (decodificación real) =====
@@ -292,18 +463,33 @@ class UlxDesktopTest {
 
     @Test
     fun `cargarIconoBitmap rasteriza un SVG real`() {
-        val tmp = File.createTempFile("lh-decode", ".svg")
+        val cuadrado = File.createTempFile("lh-decode", ".svg")
+        val apaisado = File.createTempFile("lh-decode", ".svg")
         try {
-            tmp.writeText(
+            cuadrado.writeText(
                 """<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">""" +
                     """<rect width="16" height="16" fill="#ff0000"/></svg>"""
             )
-            val bitmap = cargarIconoBitmap(tmp.absolutePath)
+            val bitmap = cargarIconoBitmap(cuadrado.absolutePath)
             assertNotNull(bitmap, "el SVG debería rasterizarse")
-            assertEquals(16, bitmap!!.width)
-            assertEquals(16, bitmap.height)
+            // Siempre 128 px en el lado largo: el tamaño natural de un SVG no
+            // son píxeles (el viewBox está en unidades del documento) y salir
+            // a 16 px hacía el icono gigante y borroso al escalarlo a 36 dp.
+            assertEquals(128, bitmap!!.width)
+            assertEquals(128, bitmap.height)
+
+            // Proporción no cuadrada: 32×16 → 128×64
+            apaisado.writeText(
+                """<svg xmlns="http://www.w3.org/2000/svg" width="32" height="16">""" +
+                    """<rect width="32" height="16" fill="#00ff00"/></svg>"""
+            )
+            val apaisadoBmp = cargarIconoBitmap(apaisado.absolutePath)
+            assertNotNull(apaisadoBmp, "el SVG apaisado debería rasterizarse")
+            assertEquals(128, apaisadoBmp!!.width)
+            assertEquals(64, apaisadoBmp.height)
         } finally {
-            tmp.delete()
+            cuadrado.delete()
+            apaisado.delete()
         }
     }
 

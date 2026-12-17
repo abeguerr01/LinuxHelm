@@ -8,6 +8,8 @@ import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.PictureRecorder
+import org.jetbrains.skia.svg.SVGLengthUnit
 import org.jetbrains.skia.svg.SVGDOM
 import org.jetbrains.skiko.Library
 import java.io.File
@@ -47,6 +49,10 @@ import java.util.concurrent.ConcurrentHashMap
  * @param ruta         ruta absoluta del fichero (qué borrar/editar).
  * @param soloUsuario  está en el directorio del usuario (se puede borrar sin root).
  * @param comentario   `Comment=` (null si el fichero no lo trae).
+ * @param iconoDirecto `X-Icon-Path=`: ruta **literal** al fichero del icono que
+ *                     declara el propio `.desktop` (campo no estándar pero real,
+ *                     p. ej. JetBrains). Si existe, manda sobre cualquier
+ *                     búsqueda en temas de iconos; null si no lo trae.
  */
 data class EntradaDesktop(
     val id: String,
@@ -55,6 +61,7 @@ data class EntradaDesktop(
     val comentario: String?,
     val exec: String?,
     val icono: String?,
+    val iconoDirecto: String?,
     val categorias: String?,
     val soloUsuario: Boolean
 )
@@ -125,6 +132,7 @@ fun parseLanzador(
         comentario = uno(campos["Comment"]),
         exec = uno(campos["Exec"]),
         icono = uno(campos["Icon"]),
+        iconoDirecto = uno(campos["X-Icon-Path"]),
         categorias = uno(campos["Categories"]),
         soloUsuario = soloUsuario
     )
@@ -396,6 +404,17 @@ private val CONTEXTOS_TEMA = listOf(
 )
 
 /**
+ * Orden de preferencia de las carpetas de tamaño de un tema: primero los
+ * vectores (`scalable`, `scalable@2x` — sirven para cualquier tamaño), luego
+ * los tamaños fijos **de mayor a menor** (un PNG de 256 se ve mucho mejor
+ * reescalado a 36 dp que uno de 16) y al final lo que no encaje.
+ */
+private val ordenTamanosIcono = compareBy<File> {
+    if (it.name.startsWith("scalable")) 0 else 1
+}.thenByDescending { Regex("^\\d+").find(it.name)?.value?.toIntOrNull() ?: -1 }
+    .thenBy { it.name }
+
+/**
  * Directorios de iconos en orden de búsqueda (XDG + legado `~/.icons` + las
  * exportaciones de Flatpak), igual que [directoriosLanzadores] pero para
  * imágenes.
@@ -422,22 +441,94 @@ fun directoriosIconos(): List<File> {
 }
 
 /**
+ * Tema de iconos que está usando el escritorio, o null si no se pudo leer
+ * (entonces se busca en `hicolor` y en el resto de temas instalados).
+ *
+ * Se lee una sola vez por proceso: cambiar de tema a media sesión no es algo
+ * que esta app necesite notificar.
+ */
+fun temaIconoActivo(): String? = temaActivoGuardado
+
+private val temaActivoGuardado: String? by lazy {
+    val home = System.getProperty("user.home") ?: ""
+    val xdgConfig = System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }
+        ?: "$home/.config"
+    temaIconoActivoEn(File(xdgConfig))
+        // Legado GTK2: el tema por defecto del usuario
+        ?: leerClaveIni(File("$home/.icons/default/index.theme"), "Icon Theme", "Name")
+}
+
+/**
+ * Lee el tema de iconos activo de un directorio de configuración XDG
+ * (parámetro para testear sin tocar la configuración real):
+ *
+ * - GTK3/GTK4 → `gtk-3.0/settings.ini` / `gtk-4.0/settings.ini`, clave
+ *   `gtk-icon-theme-name` (KDE mantiene esos ficheros también para sus apps
+ *   GTK: en ellos es donde Plasma escribe `breeze`).
+ * - KDE → `kdeglobals`, sección `[Icon Theme]`, clave `Name`.
+ */
+fun temaIconoActivoEn(configXdg: File): String? =
+    leerClaveIni(File(configXdg, "gtk-3.0/settings.ini"), null, "gtk-icon-theme-name")
+        ?: leerClaveIni(File(configXdg, "gtk-4.0/settings.ini"), null, "gtk-icon-theme-name")
+        ?: leerClaveIni(File(configXdg, "kdeglobals"), "Icon Theme", "Name")
+
+/**
+ * Lee [clave] de un fichero INI, con comentario `#`/`;` y sin distinguir
+ * mayúsculas. Con [seccion] null se acepta de cualquier sección.
+ */
+private fun leerClaveIni(fichero: File, seccion: String?, clave: String): String? {
+    if (!fichero.isFile) return null
+    return try {
+        fichero.bufferedReader().use { lector ->
+            var actual: String? = null
+            for (bruta in lector.lineSequence()) {
+                val linea = bruta.trim()
+                if (linea.startsWith("[")) {
+                    actual = linea.removePrefix("[").removeSuffix("]")
+                    continue
+                }
+                if (linea.isEmpty() || linea.startsWith("#") || linea.startsWith(";")) continue
+                val i = linea.indexOf('=')
+                if (i <= 0) continue
+                if (seccion != null && !seccion.equals(actual, ignoreCase = true)) continue
+                if (!linea.substring(0, i).trim().equals(clave, ignoreCase = true)) continue
+                val valor = linea.substring(i + 1).trim()
+                if (valor.isNotEmpty()) return valor
+            }
+            null
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/**
  * Resuelve el valor de `Icon=` a un fichero de imagen que exista, o null.
  *
- * Busca en este orden:
+ * Busca en este orden (el que haría el escritorio, ampliado):
  *
  * 1. Ruta absoluta (`/opt/app/icono.png`), con o sin extensión explícita.
- * 2. Fichero directo en cada directorio (estilo pixmaps:
+ * 2. Fichero directo en la raíz de cada directorio (estilo pixmaps:
  *    `/usr/share/pixmaps/firefox.png`).
- * 3. Árbol de temas: `<dir>/<tema>/<tamaño>/<contexto>/<nombre>.<ext>`
- *    (`hicolor/48x48/apps/...`, `.../scalable/apps/...`).
+ * 3. El **tema activo** del escritorio ([temaIconoActivo]) en todos los
+ *    directorios. Si ese tema no está instalado (p. ej. desinstalaron Tela),
+ *    esta fase no encuentra nada y se sigue buscando: **nunca** se queda sin
+ *    icono porque falte el tema.
+ * 4. `hicolor`, el tema de reserva por especificación, donde las apps
+ *    instalan los suyos (`/usr/share/icons/hicolor/256x256/apps/…`).
+ * 5. Cualquier otro tema instalado, por nombre (Papirus, Adwaita…).
  *
  * La comparación de nombres ignora mayúsculas (algún `.desktop` escribe
  * `Icon=Firefox` y el fichero es `firefox.png`).
  *
- * Recibe [directorios] para poder testear sin tocar el sistema real.
+ * Recibe [directorios] y [temaActivo] para poder testear sin tocar el
+ * sistema real.
  */
-fun resolverRutaIcono(icono: String, directorios: List<File> = directoriosIconos()): File? {
+fun resolverRutaIcono(
+    icono: String,
+    directorios: List<File> = directoriosIconos(),
+    temaActivo: String? = temaIconoActivo()
+): File? {
     val valor = icono.trim()
     if (valor.isEmpty()) return null
 
@@ -450,38 +541,140 @@ fun resolverRutaIcono(icono: String, directorios: List<File> = directoriosIconos
         }
     }
 
-    for (dir in directorios) {
-        if (!dir.isDirectory) continue
+    val existentes = directorios.filter { it.isDirectory }
 
-        // 2) Fichero directo en la raíz del directorio (pixmaps)
-        buscarFichero(dir, valor)?.let { return it }
+    // Patrones de nombre (`spotify.png`, `spotify.svg`… y `spotify` tal cual)
+    // preparados UNA sola vez: los mismos se reutilizan en cada directorio
+    // que se recorre, que pueden ser miles.
+    val patrones = patronesDeBusqueda(valor)
 
-        // 3) Tema: <dir>/<tema>/<tamaño>/<contexto>/<valor>.<ext>
-        val temas = dir.listFiles() ?: continue
+    // 2) Fichero suelto en la raíz del directorio (pixmaps)
+    for (dir in existentes) {
+        buscarFichero(dir, patrones)?.let { return it }
+    }
+
+    // 3) + 4) Tema activo y, tras él, hicolor (la reserva de la spec)
+    val fases = buildList {
+        temaActivo?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+        add("hicolor")
+    }
+    for (nombreTema in fases) {
+        for (dir in existentes) {
+            buscarEnTema(File(dir, nombreTema), patrones)?.let { return it }
+        }
+    }
+
+    // 5) El resto de temas instalados, por nombre (antes decidía el orden
+    //    arbitrario de listFiles() y podía ganar, p. ej., un tema monocromo)
+    val yaBuscados = fases.map { it.lowercase() }.toSet()
+    for (dir in existentes) {
+        val temas = (dir.listFiles() ?: continue)
+            .filter { it.isDirectory && it.name.lowercase() !in yaBuscados }
+            .sortedBy { it.name.lowercase() }
         for (tema in temas) {
-            if (!tema.isDirectory) continue
-            val tamanos = tema.listFiles() ?: continue
-            for (tam in tamanos) {
-                if (!tam.isDirectory) continue
-                for (contexto in CONTEXTOS_TEMA) {
-                    buscarFichero(File(tam, contexto), valor)?.let { return it }
-                }
-            }
+            buscarEnTema(tema, patrones)?.let { return it }
         }
     }
     return null
 }
 
-/** Busca `valor.<ext>` (o `valor` tal cual) en [dir], sin distinguir mayúsculas. */
-private fun buscarFichero(dir: File, valor: String): File? {
-    val ficheros = dir.listFiles() ?: return null
-    for (ext in EXTENSIONES_ICONO) {
-        ficheros.firstOrNull {
-            it.isFile && it.name.equals("$valor.$ext", ignoreCase = true)
-        }?.let { return it }
+/**
+ * Busca `valor` dentro del árbol de **un** tema: primero en su raíz (copias
+ * sueltas, p. ej. `desktop-entry-creator/<id>.png`, que es donde guarda los
+ * iconos `ulxDotDesktopCreator`) y después en `<tamaño>/<contexto>/`.
+ */
+private fun buscarEnTema(tema: File, patrones: List<String>): File? {
+    if (!tema.isDirectory) return null
+    buscarFichero(tema, patrones)?.let { return it }
+    val tamanos = (tema.listFiles() ?: return null)
+        .filter { it.isDirectory }
+        .sortedWith(ordenTamanosIcono)
+    for (tam in tamanos) {
+        for (contexto in CONTEXTOS_TEMA) {
+            buscarFichero(File(tam, contexto), patrones)?.let { return it }
+        }
     }
-    // El valor ya traía la extensión (p. ej. `Icon=logo.png`)
-    return ficheros.firstOrNull { it.isFile && it.name.equals(valor, ignoreCase = true) }
+    return null
+}
+
+/**
+ * Nombres a buscar en cada directorio para el valor `icono`, en el mismo
+ * orden de preferencia de siempre: primero `valor.png`, luego cada extensión
+ * ([EXTENSIONES_ICONO]) y al final `valor` tal cual (por si ya traía la
+ * extensión, p. ej. `Icon=logo.png`).
+ */
+private fun patronesDeBusqueda(valor: String): List<String> =
+    EXTENSIONES_ICONO.map { "$valor.$it" } + valor
+
+/**
+ * Caché de listados de directorio (`File` → nombres), para no releer el árbol
+ * de iconos entero una vez por `Icon=` distinto.
+ *
+ * Contexto: resolver un icono que no está en las fases tempranas recorre
+ * ~110.000 entradas (Papirus + hicolor + resto de temas), y Lanzadores lanza
+ * una resolución por acceso (~150). Sin esta caché, cada icono releía todos
+ * los directorios y reasignaba sus nombres (millones de `readdir` y de
+ * `String` que acababan en la basura): era el resto de CPU que se notaba
+ * incluso con la comparación por nombre arreglada.
+ *
+ * Solo se cachean directorios que **existen** (los inexistentes se siguen
+ * comprobando: `File.list()` sobre un directorio que no hay es barato). Como
+ * el resto de cachés de este módulo, el listado vale por proceso: instalar
+ * iconos a media sesión no se refleja hasta reiniciar.
+ */
+private val cacheListados = ConcurrentHashMap<File, Array<String>>()
+
+/** Nombres de [dir], cacheados; null si el directorio no existe o no se puede leer. */
+private fun nombresEn(dir: File): Array<String>? {
+    cacheListados[dir]?.let { return it }
+    val listado = dir.list() ?: return null
+    cacheListados[dir] = listado
+    return listado
+}
+
+/**
+ * Vacía la caché de **listados** de directorios de iconos.
+ *
+ * Llamar cuando puedan haberse creado ficheros de icono a media sesión (p.
+ * ej. al recargar la lista tras lanzar `ulxDotDesktopCreator`, que guarda su
+ * imagen en `icons/desktop-entry-creator/`): si el directorio ya se había
+ * listado antes, el fichero nuevo no aparecería hasta reiniciar.
+ *
+ * La caché de resolución `Icon=` → ruta ([cacheIconos]) **no** se toca:
+ * limpiarla forzaría un reescaneo completo del árbol (~110.000 entradas) por
+ * cada recarga, que es justo la CPU que queremos ahorrar.
+ */
+fun limpiarCacheListadosIconos() {
+    cacheListados.clear()
+}
+
+/**
+ * Busca los [patrones] en [dir] (sin distinguir mayúsculas) y devuelve el
+ * primer fichero que **existe**.
+ *
+ * Rendimiento (por qué se compara el nombre ANTES de `isFile`): un directorio
+ * de tema grande trae miles de ficheros y resolver un icono que no está en
+ * las fases tempranas recorre el árbol entero una vez por `Icon=` distinto.
+ * `isFile` es una llamada al sistema (`stat()`); hacerla por candidato y por
+ * extensión —como antes— disparaba decenas de millones de `stat()` al abrir
+ * Lanzadores: la CPU se iba al 100% y el 57% del tiempo era de sistema. Ahora
+ * solo se miran los **nombres** ([nombresEn], sin crear un `File` por entrada)
+ * y se hace `stat` únicamente sobre la coincidencia, que suele ser cero o una.
+ *
+ * El orden de resultado es idéntico al anterior: primer patrón (png → … → sin
+ * extensión) y, dentro de él, el primer fichero en orden de directorio.
+ */
+private fun buscarFichero(dir: File, patrones: List<String>): File? {
+    val nombres = nombresEn(dir) ?: return null
+    for (patron in patrones) {
+        for (nombre in nombres) {
+            if (nombre.equals(patron, ignoreCase = true)) {
+                val fichero = File(dir, nombre)
+                if (fichero.isFile) return fichero
+            }
+        }
+    }
+    return null
 }
 
 /**
@@ -493,8 +686,37 @@ private fun buscarFichero(dir: File, valor: String): File? {
  */
 private val cacheIconos = ConcurrentHashMap<String, String>()
 
-/** [resolverRutaIcono] con caché en memoria. */
-fun rutaIconoCacheada(icono: String): String? {
+/**
+ * [resolverRutaIcono] con caché en memoria, con prioridad para el
+ * `X-Icon-Path=` del `.desktop`.
+ *
+ * - `rutaDirecta` (`X-Icon-Path=`) es una **ruta literal** al fichero del
+ *   icono que declara el propio lanzador: si el fichero existe, manda sobre
+ *   cualquier búsqueda por nombre en temas. Si no existe, se sigue con la
+ *   búsqueda normal (mejor eso que quedarse sin icono).
+ * - Valor `""` en la caché = resuelto y **no encontrado**.
+ *
+ * @param icono valor de `Icon=` (nombre de tema o ruta); se ignora si
+ *              `rutaDirecta` resuelve.
+ */
+fun rutaIconoCacheada(icono: String?, rutaDirecta: String? = null): String? {
+    // 1) X-Icon-Path: ruta literal que trae el propio .desktop
+    val directa = rutaDirecta?.trim()?.takeIf { it.isNotEmpty() }
+    if (directa != null) {
+        val clave = "dir:$directa"
+        val cacheada = cacheIconos[clave]
+        if (cacheada != null) {
+            if (cacheada.isNotEmpty()) return cacheada
+        } else {
+            val existe = File(directa).takeIf { it.isFile }?.absolutePath ?: ""
+            cacheIconos[clave] = existe
+            if (existe.isNotEmpty()) return existe
+        }
+        // el fichero no está → se cae a la búsqueda por nombre de abajo
+    }
+
+    // 2) Icon= normal (nombre en temas / ruta absoluta / pixmaps)
+    if (icono.isNullOrBlank()) return null
     val cacheada = cacheIconos[icono]
     if (cacheada != null) return cacheada.ifBlank { null }
     val ruta = resolverRutaIcono(icono)?.absolutePath ?: ""
@@ -530,11 +752,15 @@ private val skiaListo: Boolean by lazy {
  *   solo en `scalable/`.
  * - XPM y demás formatos que skia no lee → null (placeholder).
  *
+ * @param rutaDirecta `X-Icon-Path=` del `.desktop` (ver [rutaIconoCacheada]):
+ *                    si apunta a un fichero existente, se usa ese y no se
+ *                    busca nada más.
+ *
  * Bloqueante (lee y decodifica): `Dispatchers.IO`.
  */
-fun cargarIconoBitmap(icono: String): ImageBitmap? {
+fun cargarIconoBitmap(icono: String?, rutaDirecta: String? = null): ImageBitmap? {
     if (!skiaListo) return null
-    val ruta = rutaIconoCacheada(icono) ?: return null
+    val ruta = rutaIconoCacheada(icono, rutaDirecta) ?: return null
     val bytes = try {
         File(ruta).readBytes()
     } catch (e: Exception) {
@@ -548,27 +774,63 @@ fun cargarIconoBitmap(icono: String): ImageBitmap? {
     }
 }
 
-/** Rasteriza un SVG a un [ImageBitmap] (tamaño del viewBox o 128×128). */
+/**
+ * Lado largo objetivo de un icono rasterizado (px). Mucho mayor que los 36 dp
+ * en los que se pinta (×~3.5): así se ve nítido también en HiDPI (2×/3×).
+ */
+private const val LADO_ICONO_RASTER = 128f
+
+/**
+ * Rasteriza un SVG a un [ImageBitmap] de [LADO_ICONO_RASTER] px de lado
+ * largo (conservando proporción).
+ *
+ * El tamaño **natural** del SVG sale de sus atributos `width`/`height` (si
+ * son números o px) o, en su defecto, del `viewBox` — **nunca del `viewBox`
+ * como si fueran píxeles**: `viewBox` está en unidades del documento, y ese
+ * error hacía que iconos como el de Discord (viewBox de 16.9) se
+ * rasterizaran a 16×16 px y Compose los ampliara ×2.25 hasta los 36 dp del
+ * cuadro (gigantes y borrosos).
+ *
+ * Se dibuja primero a tamaño natural en un `Picture` y después se escala el
+ * picture al objetivo: así funciona igual de bien un SVG con `viewBox`
+ * (escala el propio DOM) que uno sin él (escala el trazado ya renderizado).
+ */
 private fun rasterizarSvg(bytes: ByteArray): ImageBitmap? = try {
     val svg = SVGDOM(Data.makeFromBytes(bytes))
-    val viewBox = svg.root?.viewBox
-    var w = viewBox?.width ?: 0f
-    var h = viewBox?.height ?: 0f
-    if (w <= 0f || h <= 0f) {
-        val tam = svg.containerSize
-        w = tam.x
-        h = tam.y
-    }
-    if (w <= 0f || h <= 0f) {
-        w = 128f
-        h = 128f
-    }
-    svg.setContainerSize(w, h)
+    val raiz = svg.root
+    val viewBox = raiz?.viewBox
 
-    val bitmap = Bitmap().apply {
-        allocPixels(ImageInfo.makeN32Premul(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1)))
+    fun enPixeles(largo: org.jetbrains.skia.svg.SVGLength?): Float =
+        if (largo != null && (largo.unit == SVGLengthUnit.NUMBER || largo.unit == SVGLengthUnit.PX))
+            largo.value else 0f
+
+    var w0 = enPixeles(raiz?.width).takeIf { it > 0f } ?: viewBox?.width ?: 0f
+    var h0 = enPixeles(raiz?.height).takeIf { it > 0f } ?: viewBox?.height ?: 0f
+    if (w0 <= 0f || h0 <= 0f) {
+        w0 = LADO_ICONO_RASTER
+        h0 = LADO_ICONO_RASTER
     }
-    Canvas(bitmap).use { canvas -> svg.render(canvas) }
+
+    // 1) Render a tamaño natural → picture
+    svg.setContainerSize(w0, h0)
+    val recorder = PictureRecorder()
+    val lienzo = recorder.beginRecording(0f, 0f, w0, h0)
+    svg.render(lienzo)
+    val picture = recorder.finishRecordingAsPicture()
+
+    // 2) Escalado del picture al objetivo (sube o baja según haga falta)
+    val escala = LADO_ICONO_RASTER / maxOf(w0, h0)
+    val wT = (w0 * escala).toInt().coerceAtLeast(1)
+    val hT = (h0 * escala).toInt().coerceAtLeast(1)
+    val bitmap = Bitmap().apply {
+        allocPixels(ImageInfo.makeN32Premul(wT, hT))
+    }
+    Canvas(bitmap).use { c ->
+        c.save()
+        c.scale(escala, escala)
+        picture.playback(c)
+        c.restore()
+    }
     Image.makeFromBitmap(bitmap).toComposeImageBitmap()
 } catch (e: Exception) {
     null
