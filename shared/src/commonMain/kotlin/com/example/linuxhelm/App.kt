@@ -22,6 +22,7 @@ import com.example.linuxhelm.ui.compose.Pantalla
 import com.example.linuxhelm.ui.compose.RailNavegacion
 import com.example.linuxhelm.ui.compose.ScreenConfiguracion
 import com.example.linuxhelm.ui.compose.ScreenInfo
+import com.example.linuxhelm.ui.compose.ScreenLanzadores
 import com.example.linuxhelm.ui.compose.ScreenPrincipal
 import com.example.linuxhelm.ui.compose.ScreenTools
 import com.example.linuxhelm.ui.ulxLib.ulxColor
@@ -105,6 +106,7 @@ fun App() {
                                 // solo: lo hace el rail.
                                 Pantalla.Principal -> ScreenPrincipal()
                                 Pantalla.Info -> ScreenInfo()
+                                Pantalla.Lanzadores -> ScreenLanzadores()
                                 Pantalla.Tools -> ScreenTools()
                                 Pantalla.Configuracion -> ScreenConfiguracion()
                             }

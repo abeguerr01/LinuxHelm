@@ -59,4 +59,32 @@ object ulxLang {
     var Sistema = "System"
     var Escritorio = "Desktop"
     var Cargando = "Loading…"
+    // ScreenLanzadores (gestor de accesos directos del menú)
+    var Lanzadores = "Menu shortcuts"             // título de la pantalla
+    var LanzadoresCorto = "Launchers"             // etiqueta del rail (corta)
+    var Crear = "Create"
+    var Editar = "Edit"
+    var Guardar = "Save"
+    var Borrar = "Delete"
+    var Recargar = "Reload"
+    var Comentario = "Comment"
+    var EtiquetaExec = "Command"
+    var EtiquetaIcono = "Icon"
+    var EtiquetaCategorias = "Categories"
+    var OrigenUsuario = "User"
+    var OrigenSistema = "System"
+    var SinLanzadores = "No shortcuts found"
+    var EdicionInvalida = "The name cannot be empty"
+    var EditadoOk = "Changes saved"
+    var EditadoError = "Could not save the changes"
+    var EditadoCancelado = "Save cancelled (no permission)"
+    var BorradoOk = "Shortcut deleted"
+    var BorradoError = "Could not delete the shortcut"
+    var BorradoCancelado = "Delete cancelled (no permission)"
+    var BorradoConfirmar = "The shortcut file will be deleted:"
+    var PediraContrasena = "You will be asked for the administrator password."
+    // "Crear" lanza la herramienta de serie ulxDotDesktopCreator
+    var SinHerramientaCrear = "Creation tool not found"
+    var SinHerramientaCrearDetalle =
+        "ulxDotDesktopCreator is not installed in this application."
 }

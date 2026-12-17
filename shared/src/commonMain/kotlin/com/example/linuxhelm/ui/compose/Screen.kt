@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -32,6 +33,7 @@ import com.example.linuxhelm.ui.ulxLib.ulxLang
 enum class Pantalla {
     Principal,
     Info,
+    Lanzadores,
     Tools,
     Configuracion
 }
@@ -78,6 +80,13 @@ fun RailNavegacion(actual: Pantalla, onNavigate: (Pantalla) -> Unit) {
             pantalla = Pantalla.Info,
             icono = Icons.Default.Info,
             etiqueta = ulxLang.Informacion,
+            actual = actual,
+            onNavigate = onNavigate
+        )
+        ItemRail(
+            pantalla = Pantalla.Lanzadores,
+            icono = Icons.AutoMirrored.Filled.List,
+            etiqueta = ulxLang.LanzadoresCorto,
             actual = actual,
             onNavigate = onNavigate
         )

@@ -66,6 +66,17 @@ object ulxDB {
         File(configDir, "tools")
     }
 
+    /**
+     * Ruta del ejecutable de una herramienta ya desplegada en `tools/`
+     * (p. ej. `"ulxDotDesktopCreator"`), o null si no está.
+     *
+     * Es la vía para que otra pantalla lance una herramienta de serie sin
+     * conocer la ruta: el despliegue es responsabilidad de esta clase. Null
+     * = la herramienta no está en el proyecto → la pantalla avisa al usuario.
+     */
+    fun herramientaEnTools(nombre: String): File? =
+        File(toolsDir, nombre).takeIf { it.isFile }
+
     /** Carpeta temporal de staging: se extrae el árbol ULXTools y se limpia al terminar. */
     private val stagingDir: File by lazy {
         File(configDir, ".ulx-staging")

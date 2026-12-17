@@ -25,6 +25,11 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            // Nativos de skia: hace falta para los tests de decodificación de
+            // iconos (`cargarIconoBitmap`). En la app el plugin de Compose
+            // Desktop los añade solo, pero un módulo-biblioteca no los trae.
+            // Debe coincidir con el skiko que resuelve Compose (0.150.1 → 1.12.x).
+            implementation("org.jetbrains.skiko:skiko-awt-runtime-linux-x64:0.150.1")
         }
     }
 }

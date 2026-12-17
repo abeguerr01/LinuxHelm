@@ -44,6 +44,7 @@ en `/opt/`, que se lanza sin terminal).
 |---|---|
 | **Principal** | Menú de acceso con el logo de la app. |
 | **Información** | Gestor de paquetes detectado (con enlace a su wiki), lista de discos con tamaño, uso y estado de salud (comprobación rápida y profunda) y ficha **Equipo** (CPU, RAM, temperaturas, uptime, kernel, distribución y escritorio). |
+| **Lanzadores** | Gestor de accesos directos `.desktop`: lista los del usuario y del sistema (con buscador y con el **icono** de cada acceso), edita nombre/comentario/comando/icono/categorías y borra (con `pkexec` cuando toca); **Crear** lanza la herramienta incluida `ulxDotDesktopCreator`. |
 | **Herramientas** | Lanzador de scripts: añade `.sh`, `.jar`, `.py`, `.AppImage`, binarios… y ejecútalos en terminal —o directamente, sin terminal, en apps gráficas (GUI). |
 | **Configuración** | Selector de idioma, tema (claro/oscuro) y escala de interfaz (100–200%), guardados al instante. |
 
@@ -143,9 +144,9 @@ espacios en el nombre del paquete, así que jpackage lo sanea a `linux-helm`
 
 ### Pantalla principal
 
-Al abrir la app ves el menú con tres botones: **Información**, **Herramientas** y
-**Configuración**. Todas las pantallas secundarias tienen un botón **Volver** arriba a
-la izquierda.
+Al abrir la app ves el menú lateral con cuatro botones: **Información**,
+**Lanzadores**, **Herramientas** y **Configuración**. Todas las pantallas
+secundarias tienen un botón **Volver** arriba a la izquierda.
 
 ### Información
 
@@ -174,6 +175,31 @@ la izquierda.
   usada/total, temperaturas (CPU/NVMe si hay sensor), tiempo encendido, kernel,
   distribución y escritorio. Los campos que el sistema no proporciona simplemente no se
   pintan.
+
+### Lanzadores
+
+Gestor de los accesos directos (`.desktop`) de tu menú de aplicaciones. La lista junta
+los de `~/.local/share/applications`, `/usr/share/applications`, `/usr/local/share` y las
+exportaciones de Flatpak —con buscador por nombre, comentario o comando— y cada fila
+muestra el **icono** al que apunta su `Icon=` (se resuelve en los directorios XDG de
+iconos, incluido el árbol de temas `hicolor/48x48/apps/…` y `scalable/…`, con soporte de
+PNG y SVG; si no hay icono o no se puede leer, la fila muestra la inicial del nombre)
+e indica con una etiqueta si es **Usuario** o **Sistema**.
+
+- **Crear** lanza la herramienta incluida `ulxDotDesktopCreator` (la misma que se ofrece
+  en la carpeta `ulxTools/`, con su propia ventana). Si por algún motivo la herramienta
+  no está desplegada, el botón muestra el aviso **"No se encontró la herramienta de
+  creación"** en lugar de fallar en silencio.
+- **Editar**: cambia Nombre, Comentario, Comando, Icono y Categorías. Solo se reescriben
+  esas cinco claves de `[Desktop Entry]`: el resto del fichero (comentarios, secciones
+  `[Desktop Action …]`) queda **byte a byte** igual. Los cambios en ficheros del sistema
+  también pasan por `pkexec`.
+- **Borrar**: solo el acceso directo, **nunca** la aplicación a la que apunta. El del
+  usuario se borra directo; el del sistema, con `pkexec` y aviso previo.
+
+Tras cada operación se refresca la caché del menú (`update-desktop-database`) para que el
+cambio se vea al momento; si el comando no está instalado, el menú se entera solo al
+volver a iniciar sesión.
 
 ### Herramientas
 
@@ -286,6 +312,7 @@ LinuxHelm/
 │       │   │   ├── Screen.kt              # enum Pantalla + BotonVolver
 │       │   │   ├── ScreenPrincipal.kt     # Menú principal
 │       │   │   ├── ScreenInfo.kt          # Discos, paquetes, equipo y salud
+│       │   │   ├── ScreenLanzadores.kt    # Accesos directos .desktop
 │       │   │   ├── ScreenTools.kt         # Lanzador de scripts
 │       │   │   └── ScreenConfiguracion.kt # Idioma, tema y escala
 │       │   ├── ulxComponentes/        # MenuSelector (desplegable genérico de ajustes)
@@ -308,6 +335,7 @@ nunca al revés, así que probar la lógica no requiere abrir ninguna ventana.
 | `Screen.kt` | Enum `Pantalla` de navegación + botón `BotonVolver` |
 | `ScreenPrincipal.kt` | Menú principal |
 | `ScreenInfo.kt` | Discos, paquetes, equipo y chequeos de salud |
+| `ScreenLanzadores.kt` | Accesos directos `.desktop`: crear, listar, editar y borrar |
 | `ScreenTools.kt` | Lista de scripts: ejecutar, añadir, quitar y sus diálogos |
 | `ScreenConfiguracion.kt` | Idioma, tema y escala |
 
@@ -324,17 +352,19 @@ nunca al revés, así que probar la lógica no requiere abrir ninguna ventana.
 | `ulxDB.kt` | Persistencia: SQLite en `~/.config/ulx/LinuxHelm/lh.db` | `connect()` + migraciones de columnas, `seedSystemTools()` (despliega `ulxTools/` en cada arranque), `upsertScript()` / `deleteScript()` / `getAllScripts()`, ajustes clave-valor |
 | `ulxSystemTools.kt` | Descubrimiento de herramientas (funciones puras, testeables) | `discoverTools()` recursivo, `findMainExecutable()`, parsers JSON mínimos (`jsonStringField` / `jsonBoolField`), `extractResourceTree()` (árbol desde disco en dev o desde dentro del JAR empaquetado) |
 | `ulxSysInfo.kt` | Datos del equipo (tarjeta Equipo de Información) | Parsers puros de `/proc` (cpuinfo, meminfo, uptime, loadavg), `/etc/os-release` y térmicas de `/sys/class/thermal`; `leerEquipo()`, `formatUptime()`, `formatRam()` |
+| `ulxDesktop.kt` | Gestor de accesos directos `.desktop` (pantalla Lanzadores) | `parseLanzador()`, `aplicarEdicion()` (reescribe solo `[Desktop Entry]`), `cargarLanzadores()` (usuario → sistema → Flatpak), `guardarEdicion()`, `borrarLanzador()` (usuario directo / sistema con `pkexec`); iconos: `resolverRutaIcono()` (XDG + temas, con caché) y `cargarIconoBitmap()` (PNG/JPEG… y SVG rasterizado con skia) |
 | `ulxSettings.kt` | Ajustes globales (idioma, tema, escala) con caché en memoria | `loadAndApply()` antes del primer pintado (sin parpadeo); la escala es observable y reescala la UI en caliente |
 | `ulxLang.kt` / `ulxLangManager.kt` | Textos de la UI (i18n: EN, ES, ZH, PT) | `applySaved(lang)` + `setEnglish()` / `setSpanish()` / `setChinese()` / `setPortuguese()` |
 | `ulxColor.kt` / `ulxColorManager.kt` | Paleta observable y temas | `setLight()` / `setDark()` / `colorScheme()`; las pantallas jamás crean `Color()` a mano |
 
 Los cubren los tests: `UlxScriptsTest` (lanzamiento), `UlxSystemToolsTest` y
-`UlxSysInfoTest` (parsers) y `SharedCommonTest` / `SharedLogicDesktopTest`.
+`UlxSysInfoTest` (parsers), `UlxDesktopTest` (accesos `.desktop`) y
+`SharedCommonTest` / `SharedLogicDesktopTest`.
 
 ### Navegación
 
 El estado de navegación vive en la raíz (`App.kt`) como un `mutableStateOf` del enum
-`Pantalla { Principal, Info, Tools, Configuracion }`. `AnimatedContent` transiciona
+`Pantalla { Principal, Info, Lanzadores, Tools, Configuracion }`. `AnimatedContent` transiciona
 entre pantallas (entra desde la derecha con fade, sale hacia la izquierda). La pantalla
 principal recibe `onNavigate`, las secundarias solo `onVolver`: así ninguna pantalla
 secundaria sabe a qué pantalla se devuelve, el flujo se controla todo desde la raíz.
@@ -498,5 +528,8 @@ actualizan caché + aplican + persisten en IO.
 ```
 
 Hay tests en `shared/src/commonTest` y `shared/src/jvmTest`: `SharedCommonTest`,
-`SharedLogicDesktopTest` y `UlxSystemToolsTest` (metadatos y despliegue de las
-herramientas del sistema). En total, 12 tests.
+`SharedLogicDesktopTest`, `UlxScriptsTest` (lanzamiento de scripts),
+`UlxSysInfoTest` (lectura de `/proc`, `/etc/os-release`, temperaturas…),
+`UlxSystemToolsTest` (metadatos y despliegue de las herramientas del sistema) y
+`UlxDesktopTest` (parseo y reescritura de accesos `.desktop`, resolución de iconos XDG
+y decodificación real de PNG/SVG). En total, 59 tests.
