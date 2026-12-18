@@ -368,8 +368,9 @@ nunca al revés, así que probar la lógica no requiere abrir ninguna ventana.
 | Fichero | Responsabilidad | Funciones clave |
 |---|---|---|
 | `ulxScripts.kt` | Lanzamiento de scripts | `buildCommand()` (comando según extensión), `needsExecuteBit()`, `openScriptInTerminal()` (terminal con salida legible al final), `openScriptDirect()` (apps GUI **sin** terminal), `pickScriptFile()` (kdialog → zenity → JFileChooser) |
-| `ulxDB.kt` | Persistencia: SQLite en `~/.config/ulx/LinuxHelm/lh.db` | `connect()` + migraciones de columnas, `seedSystemTools()` (despliega `ulxTools/` en cada arranque), `upsertScript()` / `deleteScript()` / `getAllScripts()`, ajustes clave-valor |
-| `ulxSystemTools.kt` | Descubrimiento de herramientas (funciones puras, testeables) | `discoverTools()` recursivo, `findMainExecutable()`, parsers JSON mínimos (`jsonStringField` / `jsonBoolField`), `extractResourceTree()` (árbol desde disco en dev o desde dentro del JAR empaquetado) |
+| `ulxDB.kt` | Persistencia: SQLite en `~/.config/ulx/LinuxHelm/lh.db` | `connect()` + migraciones de columnas (y de paso llama al despliegue de herramientas), `upsertScript()` / `deleteScript()` / `getAllScripts()`, ajustes clave-valor |
+| `ulxDespliegue.kt` | **Creación y movimiento de ficheros al arrancar** (el único sitio que escribe ficheros propios de la app) | Rutas base de escritura (`configDir`, `tools/`, staging), `seedSystemTools()` (despliega `ulxTools/` en cada arranque: extraer → descubrir → copiar con `+x` → podar), `extractResourceTree()` (árbol desde disco en dev o desde dentro del JAR empaquetado), `herramientaEnTools()` |
+| `ulxSystemTools.kt` | Descubrimiento de herramientas (funciones puras, testeables; **solo lectura**) | `discoverTools()` recursivo, `findMainExecutable()`, parsers JSON mínimos (`jsonStringField` / `jsonBoolField`) |
 | `ulxSysInfo.kt` | Datos del equipo (tarjeta Equipo de Información) | Parsers puros de `/proc` (cpuinfo, meminfo, uptime, loadavg), `/etc/os-release` y térmicas de `/sys/class/thermal`; `leerEquipo()`, `formatUptime()`, `formatRam()` |
 | `ulxDesktop.kt` | Gestor de accesos directos `.desktop` (pantalla Lanzadores) | `parseLanzador()`, `aplicarEdicion()` (reescribe solo `[Desktop Entry]`), `cargarLanzadores()` (usuario → sistema → Flatpak), `guardarEdicion()`, `borrarLanzador()` (usuario directo / sistema con `pkexec`); iconos: `rutaIconoCacheada()` (prioridad de `X-Icon-Path=`), `temaIconoActivo()` (tema del escritorio desde GTK/KDE), `resolverRutaIcono()` (XDG + temas en orden activo → hicolor → resto, con caché de resultados **y** de listados por directorio — `limpiarCacheListadosIconos()` al recargar—) y `cargarIconoBitmap()` (PNG/JPEG… y SVG rasterizado con skia) |
 | `ulxSettings.kt` | Ajustes globales (idioma, tema, escala) con caché en memoria | `loadAndApply()` antes del primer pintado (sin parpadeo); la escala es observable y reescala la UI en caliente |
@@ -426,7 +427,8 @@ settings (key PRIMARY KEY, value)
 Cada herramienta vive en `ulxTools/<nombre>/` con su ejecutable y un `metadata.json`
 (obligatorio: `name`, `description`, `website` y opcional `terminal`). `shared/build.gradle.kts` copia cada
 subcarpeta **dentro del JAR** como recurso bajo el prefijo `ULXTools/`
-(`jvmProcessResources`). En runtime, `ulxDB.seedSystemTools()`:
+(`jvmProcessResources`). En runtime, `ulxDespliegue.seedSystemTools()` (llamada
+desde `ulxDB.connect()`):
 
 1. Extrae el árbol de recursos a una carpeta de preparación
    (`~/.config/ulx/LinuxHelm/.ulx-staging`).

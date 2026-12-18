@@ -1,11 +1,13 @@
 package com.example.linuxhelm.ui.ulxLib
 
 import java.io.File
-import java.net.URI
-import java.util.jar.JarFile
 
 /**
  * Herramienta del sistema descubierta al escanear `ulxTools/`.
+ *
+ * Este archivo solo **lee**: descubre carpetas de herramienta y sus metadatos.
+ * La parte que escribe ficheros —extraer el árbol empaquetado a disco y
+ * desplegarlo en `tools/`— vive en `ulxDespliegue.kt`.
  *
  * En vez de una lista hardcodeada, se escanea recursivamente la carpeta
  * empaquetada `ULXTools/`. Cada subcarpeta con un ejecutable (`.sh`, `.jar`,
@@ -49,7 +51,7 @@ private fun execExtension(name: String): String =
     if ('.' in name) name.substringAfterLast('.').lowercase() else ""
 
 /** ¿Tiene una extensión que la app lanza directamente o con su intérprete? */
-private fun hasExecutableExtension(name: String): Boolean =
+internal fun hasExecutableExtension(name: String): Boolean =
     execExtension(name) in EXECUTABLE_EXTENSIONS
 
 /**
@@ -57,7 +59,7 @@ private fun hasExecutableExtension(name: String): Boolean =
  * hay un NUL, no es texto. Sirve para distinguir un binario sin extensión
  * (ELF/PE…) de un `LICENSE`/`AUTHORS` de texto, que también va sin extensión.
  */
-private fun isProbablyBinary(f: File): Boolean = try {
+internal fun isProbablyBinary(f: File): Boolean = try {
     f.inputStream().use { ins ->
         val buf = ByteArray(512)
         val n = ins.read(buf)
@@ -81,10 +83,6 @@ private fun isCandidateExecutable(f: File): Boolean {
     if (execExtension(f.name).isNotEmpty()) return false // extensión desconocida
     return f.canExecute() || isProbablyBinary(f)
 }
-
-/** Marca +x, tras extraer, a lo que debe ser ejecutable (extensión conocida o binario). */
-private fun shouldBeExecutable(f: File): Boolean =
-    hasExecutableExtension(f.name) || isProbablyBinary(f)
 
 /**
  * Escanea recursivamente [root] buscando carpetas de herramienta.
@@ -238,79 +236,4 @@ fun jsonBoolField(json: String, key: String): Boolean? {
         json.startsWith("false", i) && json.getOrNull(i + 5)?.isLetterOrDigit() != true -> false
         else -> null
     }
-}
-
-/**
- * Extrae recursivamente los recursos bajo [resourcePrefix] (empaquetados en el
- * build) dentro de [targetDir], creando directorios y marcando `+x` los `.sh`.
- *
- * El recurso puede venir de dos sitios según se ejecute la app, y se detecta por
- * el protocolo de la URL:
- * - `file:`  → recursos en disco (durante `./gradlew run` o los tests): se copia
- *              el árbol de forma directa.
- * - `jar:`/`zip:` → recursos dentro del JAR empaquetado (`.deb`, AppImage…): se
- *              abren las entradas del JAR con el prefijo dado y se extraen una a una.
- *
- * Devuelve false si no encontró el recurso (p. ej. sin herramientas incluidas).
- */
-fun extractResourceTree(resourcePrefix: String, targetDir: File): Boolean {
-    val cl = DiscoveredTool::class.java.classLoader
-    val dirUrl = cl.getResource(resourcePrefix)
-        ?: cl.getResource("$resourcePrefix/")
-        ?: return false
-    return when (dirUrl.protocol) {
-        "file" -> extractFromFileUrl(dirUrl, resourcePrefix, targetDir)
-        "jar", "zip" -> extractFromJarUrl(dirUrl, resourcePrefix, targetDir)
-        else -> false
-    }
-}
-
-/** Copia el árbol de recursos cuando están en disco (protocolo `file:`). */
-private fun extractFromFileUrl(dirUrl: java.net.URL, prefix: String, targetDir: File): Boolean {
-    // La URL apunta a la carpeta del prefijo dentro de build/resources/main
-    val srcDir = try {
-        File(dirUrl.toURI())
-    } catch (e: Exception) {
-        return false
-    }
-    if (!srcDir.isDirectory) return false
-    srcDir.walkTopDown().filter { it.isFile }.forEach { src ->
-        val rel = src.relativeTo(srcDir).invariantSeparatorsPath
-        val dst = File(targetDir, rel)
-        dst.parentFile?.mkdirs()
-        src.copyTo(dst, overwrite = true)
-        if (shouldBeExecutable(dst)) dst.setExecutable(true, false)
-    }
-    return true
-}
-
-/** Extrae el árbol de recursos desde dentro de un JAR (protocolo `jar:`/`zip:`). */
-private fun extractFromJarUrl(dirUrl: java.net.URL, prefix: String, targetDir: File): Boolean {
-    // dirUrl.toString() -> jar:file:/ruta/app.jar!/ULXTools
-    val inner = dirUrl.toString().removePrefix("jar:").substringBefore("!/") // file:/ruta/app.jar
-    val jar = try {
-        File(URI(inner))
-    } catch (e: Exception) {
-        return false
-    }
-    if (!jar.isFile) return false
-
-    JarFile(jar).use { jf ->
-        val entries = jf.entries()
-        while (entries.hasMoreElements()) {
-            val e = entries.nextElement()
-            if (e.isDirectory) continue
-            val name = e.name
-            if (!name.startsWith("$prefix/")) continue
-            val rel = name.removePrefix("$prefix/")
-            if (rel.isEmpty()) continue
-            val dst = File(targetDir, rel)
-            dst.parentFile?.mkdirs()
-            jf.getInputStream(e).use { ins ->
-                dst.outputStream().use { out -> ins.copyTo(out) }
-            }
-            if (shouldBeExecutable(dst)) dst.setExecutable(true, false)
-        }
-    }
-    return true
 }

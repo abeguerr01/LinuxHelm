@@ -310,8 +310,9 @@ other way around, so testing the logic requires opening no window at all.
 | File | Responsibility | Key functions |
 |---|---|---|
 | `ulxScripts.kt` | Script launching | `buildCommand()` (command per extension), `needsExecuteBit()`, `openScriptInTerminal()` (terminal with readable output at the end), `openScriptDirect()` (GUI apps **without** terminal), `pickScriptFile()` (kdialog → zenity → JFileChooser) |
-| `ulxDB.kt` | Persistence: SQLite at `~/.config/ulx/LinuxHelm/lh.db` | `connect()` + column migrations, `seedSystemTools()` (deploys `ulxTools/` on every launch), `upsertScript()` / `deleteScript()` / `getAllScripts()`, key-value settings |
-| `ulxSystemTools.kt` | Tool discovery (pure, testable functions) | Recursive `discoverTools()`, `findMainExecutable()`, minimal JSON parsers (`jsonStringField` / `jsonBoolField`), `extractResourceTree()` (tree from disk in dev or from inside the packaged JAR) |
+| `ulxDB.kt` | Persistence: SQLite at `~/.config/ulx/LinuxHelm/lh.db` | `connect()` + column migrations (also triggers tool deployment), `upsertScript()` / `deleteScript()` / `getAllScripts()`, key-value settings |
+| `ulxDespliegue.kt` | **File creation/moves at startup** (the only place that writes the app's own files) | Base write paths (`configDir`, `tools/`, staging), `seedSystemTools()` (deploys `ulxTools/` on every launch: extract → discover → copy with `+x` → prune), `extractResourceTree()` (tree from disk in dev or from inside the packaged JAR), `herramientaEnTools()` |
+| `ulxSystemTools.kt` | Tool discovery (pure, testable functions; **read-only**) | Recursive `discoverTools()`, `findMainExecutable()`, minimal JSON parsers (`jsonStringField` / `jsonBoolField`) |
 | `ulxSysInfo.kt` | Machine data (the Machine card on Information) | Pure parsers for `/proc` (cpuinfo, meminfo, uptime, loadavg), `/etc/os-release` and the thermal zones in `/sys/class/thermal`; `leerEquipo()`, `formatUptime()`, `formatRam()` |
 | `ulxSettings.kt` | Global settings (language, theme, scale) with an in-memory cache | `loadAndApply()` before the first paint (no flicker); the scale is observable and rescales the UI live |
 | `ulxLang.kt` / `ulxLangManager.kt` | UI strings (i18n: EN, ES, ZH, PT) | `applySaved(lang)` + `setEnglish()` / `setSpanish()` / `setChinese()` / `setPortuguese()` |
@@ -365,7 +366,8 @@ settings (key PRIMARY KEY, value)
 Each tool lives in `ulxTools/<name>/` with its executable and a mandatory
 `metadata.json` (`name`, `description`, `website`, plus optional `terminal`). `shared/build.gradle.kts` copies
 every folder **into the JAR** as a resource tree under the `ULXTools/` prefix
-(`jvmProcessResources`). At runtime, `ulxDB.seedSystemTools()`:
+(`jvmProcessResources`). At runtime, `ulxDespliegue.seedSystemTools()` (called
+from `ulxDB.connect()`):
 
 1. Extracts the resource tree to a staging folder
    (`~/.config/ulx/LinuxHelm/.ulx-staging`).

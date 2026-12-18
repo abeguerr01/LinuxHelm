@@ -57,9 +57,9 @@ import com.example.linuxhelm.ui.ulxLib.borrarLanzador
 import com.example.linuxhelm.ui.ulxLib.cargarLanzadores
 import com.example.linuxhelm.ui.ulxLib.cargarIconoBitmap
 import com.example.linuxhelm.ui.ulxLib.guardarEdicion
+import com.example.linuxhelm.ui.ulxLib.herramientaEnTools
 import com.example.linuxhelm.ui.ulxLib.limpiarCacheListadosIconos
 import com.example.linuxhelm.ui.ulxLib.openScriptDirect
-import com.example.linuxhelm.ui.ulxLib.ulxDB
 import com.example.linuxhelm.ui.ulxLib.ulxColor
 import com.example.linuxhelm.ui.ulxLib.ulxLang
 import kotlinx.coroutines.Dispatchers
@@ -189,7 +189,7 @@ fun ScreenLanzadores() {
             // (GUI, sin terminal: su metadata.json declara terminal=false).
             // Si no está desplegada, aviso en vez de fallar en silencio.
             Button(onClick = {
-                val herramienta = ulxDB.herramientaEnTools("ulxDotDesktopCreator")
+                val herramienta = herramientaEnTools("ulxDotDesktopCreator")
                 if (herramienta == null) {
                     sinHerramienta = true
                     return@Button

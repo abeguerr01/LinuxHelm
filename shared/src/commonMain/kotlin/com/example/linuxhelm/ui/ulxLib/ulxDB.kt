@@ -52,34 +52,11 @@ data class ScriptMeta(
  */
 object ulxDB {
 
-    private val configDir: File by lazy {
-        val home = System.getProperty("user.home")
-        File(home, ".config/ulx/LinuxHelm")
-    }
-
+    // La raíz `configDir` (`~/.config/ulx/LinuxHelm`) vive en `ulxDespliegue.kt`,
+    // con todo lo que la app crea en disco: aquí solo se comparte para guardar
+    // el lh.db dentro.
     private val dbFile: File by lazy {
         File(configDir, "lh.db").apply { parentFile?.mkdirs() }
-    }
-
-    /** ÚNICA carpeta destino de las herramientas del sistema: SOLO ejecutables (+x). */
-    private val toolsDir: File by lazy {
-        File(configDir, "tools")
-    }
-
-    /**
-     * Ruta del ejecutable de una herramienta ya desplegada en `tools/`
-     * (p. ej. `"ulxDotDesktopCreator"`), o null si no está.
-     *
-     * Es la vía para que otra pantalla lance una herramienta de serie sin
-     * conocer la ruta: el despliegue es responsabilidad de esta clase. Null
-     * = la herramienta no está en el proyecto → la pantalla avisa al usuario.
-     */
-    fun herramientaEnTools(nombre: String): File? =
-        File(toolsDir, nombre).takeIf { it.isFile }
-
-    /** Carpeta temporal de staging: se extrae el árbol ULXTools y se limpia al terminar. */
-    private val stagingDir: File by lazy {
-        File(configDir, ".ulx-staging")
     }
 
     private var connection: Connection? = null
@@ -120,8 +97,9 @@ object ulxDB {
         }
 
         // Después de tener las tablas listas, despliega y registra las
-        // herramientas del sistema (ulxTools). Es idempotente.
-        seedSystemTools()
+        // herramientas del sistema (ulxTools). Es idempotente; la maquinaria
+        // de ficheros vive en ulxDespliegue.kt.
+        seedSystemTools(connection!!)
     }
 
     /**
@@ -157,127 +135,6 @@ object ulxDB {
             st.executeUpdate(
                 "ALTER TABLE scripts ADD COLUMN fav INTEGER NOT NULL DEFAULT 0"
             )
-        }
-    }
-
-    // ==================================================
-    // ===== Herramientas del sistema (ulxTools) ========
-    // ==================================================
-
-    /**
-     * Sincroniza las herramientas del sistema empaquetadas en el JAR (fuente:
-     * `ulxTools/` en el proyecto, recurso `ULXTools/`).
-     *
-     * Flujo:
-     * 1. Extrae el árbol `ULXTools/` a una carpeta temporal de staging.
-     * 2. Escanea el staging: cada subcarpeta con un ejecutable y su `metadata.json`
-     *    es una herramienta (ver `discoverTools`).
-     * 3. Copia SOLO el ejecutable a `tools/` (plano, +x) y la registra en la BD con
-     *    `deletable = 0` (la UI no muestra papelera).
-     * 4. Elimina el staging y poda los registros/ficheros obsoletos en `tools/`.
-     *
-     * Los README NO se despliegan: `tools/` queda SOLO con ejecutables. Las
-     * herramientas del usuario (`deletable = 1`, en cualquier ruta) no se tocan.
-     */
-    @Synchronized
-    fun seedSystemTools() {
-        // 1) Staging limpio de cero
-        try { stagingDir.deleteRecursively() } catch (e: Exception) {}
-
-        // 2) Extraer el árbol empaquetado. Si no hay recurso (app sin herramientas
-        //    incluidas), NO hacemos nada ni tocamos lo que ya existiera.
-        val extracted = try {
-            extractResourceTree("ULXTools", stagingDir)
-        } catch (e: Exception) {
-            System.err.println("ULX: no se pudo extraer ulxTools: $e")
-            false
-        }
-        if (!extracted) return
-
-        // 3) Descubrir herramientas (ejecutable + metadata.json por subcarpeta)
-        val tools = try {
-            discoverTools(stagingDir)
-        } catch (e: Exception) {
-            System.err.println("ULX: no se pudo escanear ulxTools: $e")
-            emptyList()
-        }
-
-        // 4) Desplegar SOLO el ejecutable a tools/ (plano, +x) y registrar en BD
-        toolsDir.mkdirs()
-        val current = mutableSetOf<String>()
-        for (t in tools) {
-            val dest = File(toolsDir, File(t.scriptPath).name)
-            try {
-                File(t.scriptPath).copyTo(dest, overwrite = true)
-                dest.setExecutable(true, false)
-                current += dest.absolutePath
-                upsertSystemTool(t.copy(scriptPath = dest.absolutePath))
-            } catch (e: Exception) {
-                System.err.println("ULX: no se pudo desplegar ${t.name}: $e")
-            }
-        }
-
-        // 5) Quitar staging
-        try { stagingDir.deleteRecursively() } catch (e: Exception) {}
-
-        // 6) Poda de obsoletos (registros BD + ficheros) y limpieza del legacy
-        pruneSystemTools(current)
-        cleanOrphanExecutables(current)
-        try { File(configDir, "ULX Tools").deleteRecursively() } catch (e: Exception) {}
-    }
-
-    /** Registra (o actualiza) una herramienta del sistema como NO borrable. */
-    private fun upsertSystemTool(tool: DiscoveredTool) {
-        connection!!.prepareStatement(
-            """
-            INSERT INTO scripts (name, description, website, path, deletable, terminal)
-            VALUES (?, ?, ?, ?, 0, ?)
-            ON CONFLICT(path) DO UPDATE SET
-                name = excluded.name,
-                description = excluded.description,
-                website = excluded.website,
-                deletable = 0,
-                terminal = excluded.terminal
-            """.trimIndent()
-        ).use { ps ->
-            ps.setString(1, tool.name)
-            ps.setString(2, tool.description)
-            ps.setString(3, tool.website)
-            ps.setString(4, tool.scriptPath)
-            ps.setBoolean(5, tool.terminal)
-            ps.executeUpdate()
-        }
-    }
-
-    /**
-     * Borra los registros (`deletable = 0`) cuya ruta está bajo `tools/` — o bajo
-     * la carpeta legacy `ULX Tools/` de una versión anterior — y que ya no
-     * corresponden a ninguna herramienta actual. No toca herramientas del usuario.
-     */
-    private fun pruneSystemTools(current: Set<String>) {
-        val prefixes = listOf(
-            toolsDir.absolutePath + File.separator,
-            File(configDir, "ULX Tools").absolutePath + File.separator // legacy
-        )
-        val staleIds = mutableListOf<Long>()
-        connection!!.createStatement().use { st ->
-            st.executeQuery("SELECT id, path FROM scripts WHERE deletable = 0").use { rs ->
-                while (rs.next()) {
-                    val id = rs.getLong(1)
-                    val path = rs.getString(2)
-                    if (prefixes.any { path.startsWith(it) } && path !in current) staleIds += id
-                }
-            }
-            for (id in staleIds) st.executeUpdate("DELETE FROM scripts WHERE id = $id")
-        }
-    }
-
-    /** Elimina de `tools/` los ficheros que ya no son el ejecutable de ninguna herramienta actual. */
-    private fun cleanOrphanExecutables(current: Set<String>) {
-        toolsDir.listFiles { f -> f.isFile }?.forEach { f ->
-            if (f.absolutePath !in current) {
-                try { f.delete() } catch (e: Exception) {}
-            }
         }
     }
 
