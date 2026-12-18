@@ -150,12 +150,20 @@ fun openScriptInTerminal(path: String, args: List<String> = emptyList()): Boolea
  * error: así un binario que ni siquiera arranca (librería rota, ELF
  * incompatible…) se reporta en la UI en vez de fallar en silencio.
  *
+ * [extraEnv] añade variables de entorno al proceso (p. ej.
+ * `APPIMAGE_EXTRACT_AND_RUN=1` para arrancar AppImage sin libfuse2; ver
+ * `ejecutarApp` en ulx3Apps).
+ *
  * Devuelve false si el proceso no pudo siquiera crearse o salió con error
  * inmediato. Llamar desde `Dispatchers.IO`.
  */
-fun openScriptDirect(path: String, args: List<String> = emptyList()): Boolean {
+fun openScriptDirect(
+    path: String,
+    args: List<String> = emptyList(),
+    extraEnv: Map<String, String> = emptyMap()
+): Boolean {
     val proceso = try {
-        ProcessBuilder(buildCommand(path, args))
+        val builder = ProcessBuilder(buildCommand(path, args))
             .directory(File(path).absoluteFile.parentFile)
             // OJO: Redirect.DISCARD solo vale para ESCRITURA (stdout/stderr);
             // para la entrada Java lanza IllegalArgumentException y el proceso
@@ -163,7 +171,8 @@ fun openScriptDirect(path: String, args: List<String> = emptyList()): Boolean {
             .redirectInput(File("/dev/null"))
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .redirectError(ProcessBuilder.Redirect.DISCARD)
-            .start()
+        if (extraEnv.isNotEmpty()) builder.environment().putAll(extraEnv)
+        builder.start()
     } catch (e: Exception) {
         System.err.println("ULX: no se pudo lanzar $path: $e")
         return false

@@ -87,4 +87,40 @@ object ulxLang {
     var SinHerramientaCrear = "Creation tool not found"
     var SinHerramientaCrearDetalle =
         "ulxDotDesktopCreator is not installed in this application."
+    // Screen3Apps (apps de terceros instaladas desde GitHub)
+    var AppsTerceros = "Third-party apps"          // título de la pantalla
+    var AppsTercerosCorto = "3apps"                // etiqueta del rail (corta)
+    var Instalar = "Install"
+    var Actualizar = "Update"
+    var NoInstalada = "Not installed"
+    var Instalada = "Installed"
+    var Actualizable = "Update available"
+    var Descargando = "Downloading…"
+    var SinCatalogo3Apps =
+        "The catalog is empty: add apps in ulxCatalogo3Apps.kt"
+    var ErrorConsultaGitHub = "Could not fetch the latest version from GitHub"
+    var ErrorDescarga = "The download failed"
+    var ErrorTipoPaquete = "This package type is not supported yet"
+    // Aviso de apps de terceros, aviso legal y licencias
+    var AppsTercerosAviso =
+        "Third-party apps: downloaded from GitHub, not affiliated with or reviewed by LinuxHelm."
+    var AvisoLegal = "Legal notice"
+    var AvisoLegalCuerpo =
+        "These are third-party applications: LinuxHelm only downloads them from the official " +
+            "repository listed in the catalogue and runs them on your machine. It neither " +
+            "develops nor reviews them and has no affiliation with their authors. Each program " +
+            "is distributed under its own project's licence (listed below); complying with it " +
+            "is your responsibility. They are provided as is, without warranty of any kind: " +
+            "LinuxHelm is not liable for damage, data loss or any other issue arising from " +
+            "their use. Trademarks and names belong to their respective owners."
+    var Licencias = "Licence of each app in the catalogue:"
+    var Licencia = "Licence"
+    var LicenciaNoInformada = "not stated"
+    // Desinstalar una app
+    var Eliminar = "Remove"
+    var EliminarConfirmar =
+        "Remove this app from your machine? Its folder and files under 3apps/ are deleted; " +
+            "you can install it again whenever you want."
+    var Eliminada = "App removed."
+    var ErrorEliminar = "Could not delete the app folder."
 }

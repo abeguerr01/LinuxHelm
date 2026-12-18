@@ -43,6 +43,8 @@ launched without a terminal).
 |---|---|
 | **Home** | Menu with the app logo and access to every screen. |
 | **Information** | Detected package manager (with a link to its wiki), a disk list with size, usage and health status (quick and deep check) and a **Machine** card (CPU, RAM, temperatures, uptime, kernel, distribution and desktop). |
+| **Launchers** | `.desktop` launcher manager: lists the user's and the system's entries (with a search box and each entry's **icon**), edits name/comment/command/icon/categories and deletes them (via `pkexec` when needed); **Create** runs the bundled `ulxDotDesktopCreator` tool. |
+| **Apps** | Third-party apps from GitHub: queries a repository's latest release, installs its `.AppImage` into `~/.config/ulx/LinuxHelm/3apps/` with a progress bar and runs, updates or **removes** it from the screen itself. Includes a notice that these are third-party apps, a **legal notice** with each program's licence and a remove button with confirmation. The catalogue is hand-edited in `ulxCatalogo3Apps.kt`. |
 | **Tools** | Script launcher: add `.sh`, `.jar`, `.py`, `.AppImage`, binaries… and run them in a terminal —or directly, without a terminal, for GUI apps. |
 | **Settings** | Language, theme (light/dark) and UI scale (100–200%) selectors, saved instantly. |
 
@@ -167,6 +169,33 @@ On launch you see the menu with three buttons: **Information**, **Tools** and
   temperatures (CPU/NVMe when a sensor exists), uptime, kernel, distribution and
   desktop. Whatever the system does not provide simply is not drawn.
 
+### Apps
+
+Lists the third-party apps defined in the catalogue (`ulxCatalogo3Apps.kt`). Each
+row shows its state and its button:
+
+- **Not installed · vX**: you don't have it yet; vX is the latest published
+  release. **Install** downloads the `.AppImage` with a progress bar (tens of MB)
+  and leaves it ready in `3apps/<id>/`.
+- **Installed · vX**: ready to use. **Run** opens it directly, with no terminal
+  window.
+- **Update available → vY**: you have an older version; **Update** downloads the
+  latest one over the current file.
+- **Remove**: only shown once the app is installed. It asks for confirmation and
+  deletes the whole `3apps/<id>/` folder (binary and manifest); the GitHub cache
+  is kept and you can install it again whenever you want.
+
+Each row also shows the program's **licence** (the catalogue's `licencia`; when
+it is not stated it appears in amber as "not stated"). At the top there is a
+notice that these are **third-party apps** plus a **Legal notice** button opening
+a dialog with the full legal text and the licence of every program in the
+catalogue.
+
+**Reload** queries GitHub again (otherwise the 30-minute cache is used). If there
+is no network and no cache either, the row reports the error. With an empty
+catalogue — the one that ships by default — the screen shows a message with the
+instructions to add the first app.
+
 ### Tools
 
 This is the heart of the app: your script launcher.
@@ -275,6 +304,8 @@ LinuxHelm/
 │       │   │   ├── Screen.kt              # Pantalla enum + BotonVolver
 │       │   │   ├── ScreenPrincipal.kt     # Home menu
 │       │   │   ├── ScreenInfo.kt          # Disks, packages, machine and health
+│       │   │   ├── ScreenLanzadores.kt    # .desktop launchers
+│       │   │   ├── Screen3Apps.kt         # Third-party apps (GitHub)
 │       │   │   ├── ScreenTools.kt         # Script launcher
 │       │   │   └── ScreenConfiguracion.kt # Language, theme and scale
 │       │   ├── ulxComponentes/        # MenuSelector (generic settings dropdown)
@@ -297,6 +328,8 @@ other way around, so testing the logic requires opening no window at all.
 | `Screen.kt` | Navigation `Pantalla` enum + `BotonVolver` button |
 | `ScreenPrincipal.kt` | Home menu |
 | `ScreenInfo.kt` | Disks, packages, machine and health checks |
+| `ScreenLanzadores.kt` | `.desktop` launchers: create, list, edit and delete |
+| `Screen3Apps.kt` | Third-party apps: notice banner + legal dialog listing the licences, rows with state and licence, install/update/run/**remove** buttons (with confirmation) and progress bar |
 | `ScreenTools.kt` | Script list: run, add, remove and their dialogs |
 | `ScreenConfiguracion.kt` | Language, theme and scale |
 
@@ -311,20 +344,24 @@ other way around, so testing the logic requires opening no window at all.
 |---|---|---|
 | `ulxScripts.kt` | Script launching | `buildCommand()` (command per extension), `needsExecuteBit()`, `openScriptInTerminal()` (terminal with readable output at the end), `openScriptDirect()` (GUI apps **without** terminal), `pickScriptFile()` (kdialog → zenity → JFileChooser) |
 | `ulxDB.kt` | Persistence: SQLite at `~/.config/ulx/LinuxHelm/lh.db` | `connect()` + column migrations (also triggers tool deployment), `upsertScript()` / `deleteScript()` / `getAllScripts()`, key-value settings |
-| `ulxDespliegue.kt` | **File creation/moves at startup** (the only place that writes the app's own files) | Base write paths (`configDir`, `tools/`, staging), `seedSystemTools()` (deploys `ulxTools/` on every launch: extract → discover → copy with `+x` → prune), `extractResourceTree()` (tree from disk in dev or from inside the packaged JAR), `herramientaEnTools()` |
+| `ulxDespliegue.kt` | **File creation/moves at startup** (base write paths for everything the app writes to disk) | Base write paths (`configDir`, `tools/`, `3apps/`, staging), `seedSystemTools()` (deploys `ulxTools/` on every launch: extract → discover → copy with `+x` → prune), `extractResourceTree()` (tree from disk in dev or from inside the packaged JAR), `herramientaEnTools()` |
 | `ulxSystemTools.kt` | Tool discovery (pure, testable functions; **read-only**) | Recursive `discoverTools()`, `findMainExecutable()`, minimal JSON parsers (`jsonStringField` / `jsonBoolField`) |
+| `ulxCatalogo3Apps.kt` | **Editable catalogue** of third-party apps: the only file the user touches to add programs | `catalogo3Apps` (a list of `AppCatalogo`: `id`, `repo` as `owner/name`, `patronAsset` (regex), `tipo`, `nombre`, `descripcion`, `licencia` (SPDX) and optional `selectorAsset`); sample bauh entry |
+| `ulx3Apps.kt` | Logic of the Third-party apps screen (GitHub) | `consultarUltimaRelease()` (GitHub API with a 30-min cache, stale cache as a safety net), `parseReleaseGitHub()`, `elegirAsset()` (regex or `selectorAsset`), `estado3Apps()` (NotInstalled/Installed/UpdateAvailable), `descargarYInstalar()` (`.part` → `+x` → `instalada.json` → `limpiarVersionesAnteriores()`, which deletes the previous version because the asset name embeds it), `desinstalarApp()` (deletes the whole `3apps/<id>/` folder without touching the cache), `ejecutarApp()` (retry with `APPIMAGE_EXTRACT_AND_RUN=1`) |
 | `ulxSysInfo.kt` | Machine data (the Machine card on Information) | Pure parsers for `/proc` (cpuinfo, meminfo, uptime, loadavg), `/etc/os-release` and the thermal zones in `/sys/class/thermal`; `leerEquipo()`, `formatUptime()`, `formatRam()` |
 | `ulxSettings.kt` | Global settings (language, theme, scale) with an in-memory cache | `loadAndApply()` before the first paint (no flicker); the scale is observable and rescales the UI live |
 | `ulxLang.kt` / `ulxLangManager.kt` | UI strings (i18n: EN, ES, ZH, PT) | `applySaved(lang)` + `setEnglish()` / `setSpanish()` / `setChinese()` / `setPortuguese()` |
 | `ulxColor.kt` / `ulxColorManager.kt` | Observable palette and themes | `setLight()` / `setDark()` / `colorScheme()`; screens never create a `Color()` by hand |
 
 Covered by the tests: `UlxScriptsTest` (launching), `UlxSystemToolsTest` and
-`UlxSysInfoTest` (parsers) and `SharedCommonTest` / `SharedLogicDesktopTest`.
+`UlxSysInfoTest` (parsers), `UlxDesktopTest` (`.desktop` parsing), `Ulx3AppsTest`
+(GitHub releases, asset selection and install state) and `SharedCommonTest` /
+`SharedLogicDesktopTest`.
 
 ### Navigation
 
 The navigation state lives at the root (`App.kt`) as a `mutableStateOf` of the
-`Pantalla { Principal, Info, Tools, Configuracion }` enum. `AnimatedContent` transitions
+`Pantalla { Principal, Info, Lanzadores, Apps, Tools, Configuracion }` enum. `AnimatedContent` transitions
 between screens (the new one slides in from the right with a fade, the old one slides
 left). The home screen receives `onNavigate`, the secondary ones only `onVolver` (back):
 so no secondary screen knows where it returns to, the whole flow is controlled from the
@@ -383,6 +420,50 @@ It is re-deployed **on every launch**, so updating the app always leaves the too
 their latest version. Traveling in the classpath, it works the same with `run`, a `.deb`,
 an AppImage or a tar.gz, with no need for the `ulxTools/` folder on disk. How to add a
 new tool: [`ulxTools/README.md`](./ulxTools/README.md).
+
+### Third-party apps (editable catalogue)
+
+The **Apps** screen queries GitHub's public API, shows the latest release of every
+repository in the catalogue, lets you **install its `.AppImage`** with a progress
+bar and **run it** (or update it) from the app itself: no installer, no terminal,
+no root.
+
+- **Where they are stored**: `~/.config/ulx/LinuxHelm/3apps/<id>/` — the binary
+  with `+x` plus an `instalada.json` (`{"tag":…,"asset":…}`) recording what is
+  installed. **Not** `tools/`: that folder remains only for LinuxHelm's bundled
+  system tools.
+- **How to add a program**: the catalogue ships **empty on purpose**; add an
+  entry to `catalogo3Apps` (file `ulxCatalogo3Apps.kt`) and rebuild:
+
+```kotlin
+AppCatalogo(
+    id = "bauh",                                  // unique: it is the folder in 3apps/
+    repo = "vinifmor/bauh",                       // owner/repo on GitHub
+    patronAsset = """^bauh-.*-x86_64\.AppImage$""", // regex over the asset name
+    nombre = "bauh",                              // optional
+    descripcion = "Graphical package manager",    // optional
+    licencia = "Zlib",                           // SPDX: required in practice
+)
+```
+
+- `patronAsset` must **pin the architecture** (`x86_64`, `aarch64`…): a loose
+  pattern can download the wrong asset.
+- `selectorAsset` (a `(List<AssetGitHub>) -> AssetGitHub?` function) replaces the
+  regex when the repository is odd and the asset must be picked by hand.
+- `tipo` is `APPIMAGE` for now; other formats are planned but not implemented.
+- **The asset name changes on every release** (it embeds the version): that is
+  why the regex uses `.*`. After installing or updating, the previous version is
+  deleted, so `3apps/<id>/` only ever holds the current binary —never a
+  `.part`— and running always points at the file `instalada.json` records.
+- The query is cached for **30 minutes** in `3apps/.cache/` (GitHub's anonymous
+  API allows 60 requests/hour) and, when offline, the stale cache serves as the
+  last known version.
+- If the AppImage fails to start for missing `libfuse2`, it retries with
+  `APPIMAGE_EXTRACT_AND_RUN=1`.
+- `licencia` is the project's **SPDX** identifier (`"Zlib"`, `"GPL-3.0"`,
+  `"AGPL-3.0"`…): GitHub shows it on the repository page. It is rendered on the
+  row and in the screen's **legal notice** (alongside the third-party notice);
+  when omitted, the row warns that it is not stated.
 
 ### Script execution
 
@@ -485,5 +566,10 @@ compositions). When settings change on the Settings screen,
 ```
 
 Tests live in `shared/src/commonTest` and `shared/src/jvmTest`: `SharedCommonTest`,
-`SharedLogicDesktopTest` and `UlxSystemToolsTest` (system-tool metadata and
-deployment). 12 tests in total.
+`SharedLogicDesktopTest`, `UlxScriptsTest` (script launching), `UlxSysInfoTest`
+(`/proc`, `/etc/os-release`, temperatures…), `UlxSystemToolsTest` (system-tool
+metadata and deployment), `BarraScrollTest` (scrollbar drag maths), `UlxDesktopTest`
+(`.desktop` parsing/rewriting, XDG icon resolution and real PNG/SVG decoding) and
+`Ulx3AppsTest` (GitHub release parsers, asset selection via regex or
+`selectorAsset`, install states, reading of `3apps/`, previous-version cleanup
+and uninstall — all without network). 86 tests in total.

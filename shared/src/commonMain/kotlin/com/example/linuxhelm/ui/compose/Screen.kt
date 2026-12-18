@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -37,6 +38,7 @@ enum class Pantalla {
     Principal,
     Info,
     Lanzadores,
+    Apps,
     Tools,
     Configuracion
 }
@@ -98,6 +100,13 @@ fun RailNavegacion(actual: Pantalla, onNavigate: (Pantalla) -> Unit) {
                 pantalla = Pantalla.Lanzadores,
                 icono = Icons.AutoMirrored.Filled.List,
                 etiqueta = ulxLang.LanzadoresCorto,
+                actual = actual,
+                onNavigate = onNavigate
+            )
+            ItemRail(
+                pantalla = Pantalla.Apps,
+                icono = Icons.Default.ShoppingCart,
+                etiqueta = ulxLang.AppsTercerosCorto,
                 actual = actual,
                 onNavigate = onNavigate
             )

@@ -26,10 +26,12 @@ import java.util.jar.JarFile
  * - **[herramientaEnTools]**: consulta de una herramienta ya desplegada (la usa
  *   la pantalla de Lanzadores para lanzar `ulxDotDesktopCreator`).
  *
- * Por qué un archivo aparte de [ulxDB]: esta es la **única** parte del proyecto
- * que escribe ficheros propios de la app en disco; [ulxDB] se ocupa del SQL y
- * delega aquí el despliegue al conectar. Los `.desktop` y los iconos no pasan
- * por aquí: esos los escribe/borra `ulxDesktop.kt` bajo petición del usuario.
+ * Por qué un archivo aparte de [ulxDB]: aquí viven las **rutas base** que
+ * la app escribe ([configDir], [toolsDir], [appsDir]) y todo el despliegue
+ * de arranque; [ulxDB] se ocupa del SQL y delega aquí al conectar. Los
+ * `.desktop` y los iconos no pasan por aquí: esos los escribe/borra
+ * `ulxDesktop.kt` bajo petición del usuario, y las apps de terceros se
+ * descargan en [appsDir] desde `ulx3Apps.kt` (también bajo petición).
  */
 
 // ==================================================
@@ -45,6 +47,16 @@ internal val configDir: File by lazy {
 /** ÚNICA carpeta destino de las herramientas del sistema: SOLO ejecutables (+x). */
 internal val toolsDir: File by lazy {
     File(configDir, "tools")
+}
+
+/**
+ * Carpeta de las apps de terceros instaladas desde la sección "Apps de
+ * terceros" (`3apps/<id>/`, ver [AppCatalogo]). Separada de [toolsDir] a
+ * petición del usuario: `tools/` es solo de las herramientas de serie.
+ * La descarga/lectura de esta carpeta la gestiona `ulx3Apps.kt`.
+ */
+internal val appsDir: File by lazy {
+    File(configDir, "3apps")
 }
 
 /** Carpeta temporal de staging: se extrae el árbol ULXTools y se limpia al terminar. */

@@ -82,6 +82,42 @@ object ulxLangManager {
         ulxLang.SinHerramientaCrear = "No se encontró la herramienta de creación"
         ulxLang.SinHerramientaCrearDetalle =
             "ulxDotDesktopCreator no está instalado en esta aplicación."
+        // Screen3Apps (apps de terceros)
+        ulxLang.AppsTerceros = "Apps de terceros"
+        ulxLang.AppsTercerosCorto = "3apps"
+        ulxLang.Instalar = "Instalar"
+        ulxLang.Actualizar = "Actualizar"
+        ulxLang.NoInstalada = "No instalada"
+        ulxLang.Instalada = "Instalada"
+        ulxLang.Actualizable = "Actualizable"
+        ulxLang.Descargando = "Descargando…"
+        ulxLang.SinCatalogo3Apps =
+            "El catálogo está vacío: añade apps en ulxCatalogo3Apps.kt"
+        ulxLang.ErrorConsultaGitHub = "No se pudo obtener la última versión desde GitHub"
+        ulxLang.ErrorDescarga = "La descarga falló"
+        ulxLang.ErrorTipoPaquete = "Este tipo de paquete aún no está soportado"
+        // Aviso de terceros, aviso legal, licencias y desinstalación
+        ulxLang.AppsTercerosAviso =
+            "Apps de terceros: se descargan desde GitHub y no están afiliadas ni revisadas por LinuxHelm."
+        ulxLang.AvisoLegal = "Aviso legal"
+        ulxLang.AvisoLegalCuerpo =
+            "Estas aplicaciones son de terceros: LinuxHelm solo las descarga del repositorio " +
+                "oficial indicado en el catálogo y las ejecuta en tu equipo. No las desarrolla, " +
+                "no las revisa y no tiene afiliación alguna con sus autores. Cada programa se " +
+                "distribuye bajo la licencia de su proyecto (indicada más abajo); respetarla es " +
+                "tu responsabilidad. Se ofrecen tal cual, sin garantía de ningún tipo: LinuxHelm " +
+                "no se responsabiliza de daños, pérdida de datos ni de ningún otro problema " +
+                "derivado de su uso. Las marcas y los nombres pertenecen a sus propietarios."
+        ulxLang.Licencias = "Licencia de cada app del catálogo:"
+        ulxLang.Licencia = "Licencia"
+        ulxLang.LicenciaNoInformada = "no informada"
+        // Desinstalar una app
+        ulxLang.Eliminar = "Eliminar"
+        ulxLang.EliminarConfirmar =
+            "¿Eliminar esta app del equipo? Se borra su carpeta y sus ficheros de 3apps/; " +
+                "podrás volver a instalarla cuando quieras."
+        ulxLang.Eliminada = "App eliminada."
+        ulxLang.ErrorEliminar = "No se pudo eliminar la carpeta de la app."
     }
 
     fun setEnglish(){
@@ -165,6 +201,42 @@ object ulxLangManager {
         ulxLang.SinHerramientaCrear = "Creation tool not found"
         ulxLang.SinHerramientaCrearDetalle =
             "ulxDotDesktopCreator is not installed in this application."
+        // Screen3Apps (third-party apps)
+        ulxLang.AppsTerceros = "Third-party apps"
+        ulxLang.AppsTercerosCorto = "3apps"
+        ulxLang.Instalar = "Install"
+        ulxLang.Actualizar = "Update"
+        ulxLang.NoInstalada = "Not installed"
+        ulxLang.Instalada = "Installed"
+        ulxLang.Actualizable = "Update available"
+        ulxLang.Descargando = "Downloading…"
+        ulxLang.SinCatalogo3Apps =
+            "The catalog is empty: add apps in ulxCatalogo3Apps.kt"
+        ulxLang.ErrorConsultaGitHub = "Could not fetch the latest version from GitHub"
+        ulxLang.ErrorDescarga = "The download failed"
+        ulxLang.ErrorTipoPaquete = "This package type is not supported yet"
+        // Third-party notice, legal notice, licences and uninstall
+        ulxLang.AppsTercerosAviso =
+            "Third-party apps: downloaded from GitHub, not affiliated with or reviewed by LinuxHelm."
+        ulxLang.AvisoLegal = "Legal notice"
+        ulxLang.AvisoLegalCuerpo =
+            "These are third-party applications: LinuxHelm only downloads them from the official " +
+                "repository listed in the catalogue and runs them on your machine. It neither " +
+                "develops nor reviews them and has no affiliation with their authors. Each program " +
+                "is distributed under its own project's licence (listed below); complying with it " +
+                "is your responsibility. They are provided as is, without warranty of any kind: " +
+                "LinuxHelm is not liable for damage, data loss or any other issue arising from " +
+                "their use. Trademarks and names belong to their respective owners."
+        ulxLang.Licencias = "Licence of each app in the catalogue:"
+        ulxLang.Licencia = "Licence"
+        ulxLang.LicenciaNoInformada = "not stated"
+        // Uninstall an app
+        ulxLang.Eliminar = "Remove"
+        ulxLang.EliminarConfirmar =
+            "Remove this app from your machine? Its folder and files under 3apps/ are deleted; " +
+                "you can install it again whenever you want."
+        ulxLang.Eliminada = "App removed."
+        ulxLang.ErrorEliminar = "Could not delete the app folder."
     }
 
     fun setChinese() {
@@ -247,6 +319,36 @@ object ulxLangManager {
         ulxLang.PediraContrasena = "将要求输入管理员密码。"
         ulxLang.SinHerramientaCrear = "未找到创建工具"
         ulxLang.SinHerramientaCrearDetalle = "ulxDotDesktopCreator 未安装在此应用中。"
+        // Screen3Apps（第三方应用）
+        ulxLang.AppsTerceros = "第三方应用"
+        ulxLang.AppsTercerosCorto = "3apps"
+        ulxLang.Instalar = "安装"
+        ulxLang.Actualizar = "更新"
+        ulxLang.NoInstalada = "未安装"
+        ulxLang.Instalada = "已安装"
+        ulxLang.Actualizable = "可更新"
+        ulxLang.Descargando = "正在下载…"
+        ulxLang.SinCatalogo3Apps = "目录为空：请在 ulxCatalogo3Apps.kt 中添加应用"
+        ulxLang.ErrorConsultaGitHub = "无法从 GitHub 获取最新版本"
+        ulxLang.ErrorDescarga = "下载失败"
+        ulxLang.ErrorTipoPaquete = "尚不支持这种软件包类型"
+        // 第三方提示、法律声明、许可证与卸载
+        ulxLang.AppsTercerosAviso = "第三方应用：从 GitHub 下载，与 LinuxHelm 无关联，也未经其审核。"
+        ulxLang.AvisoLegal = "法律声明"
+        ulxLang.AvisoLegalCuerpo =
+            "这些是第三方应用：LinuxHelm 仅从目录中标明的官方仓库下载并在您的电脑上运行。" +
+                "它既不开发也不审核这些软件，与作者没有任何关联。每个程序均按其项目的许可证分发" +
+                "（见下）；遵守许可证是您的责任。软件按“原样”提供，不作任何保证：LinuxHelm " +
+                "不对因使用造成的损坏、数据丢失或其他任何问题负责。商标与名称归各自所有者所有。"
+        ulxLang.Licencias = "目录中每个应用的许可证："
+        ulxLang.Licencia = "许可证"
+        ulxLang.LicenciaNoInformada = "未注明"
+        // 卸载应用
+        ulxLang.Eliminar = "删除"
+        ulxLang.EliminarConfirmar =
+            "要从电脑中删除此应用吗？将删除它在 3apps/ 下的文件夹和文件；以后可随时重新安装。"
+        ulxLang.Eliminada = "应用已删除。"
+        ulxLang.ErrorEliminar = "无法删除该应用的文件夹。"
     }
 
     fun setPortuguese() {
@@ -330,6 +432,43 @@ object ulxLangManager {
         ulxLang.SinHerramientaCrear = "Ferramenta de criação não encontrada"
         ulxLang.SinHerramientaCrearDetalle =
             "ulxDotDesktopCreator não está instalado nesta aplicação."
+        // Screen3Apps (apps de terceiros)
+        ulxLang.AppsTerceros = "Apps de terceiros"
+        ulxLang.AppsTercerosCorto = "3apps"
+        ulxLang.Instalar = "Instalar"
+        ulxLang.Actualizar = "Atualizar"
+        ulxLang.NoInstalada = "Não instalada"
+        ulxLang.Instalada = "Instalada"
+        ulxLang.Actualizable = "Atualizável"
+        ulxLang.Descargando = "Baixando…"
+        ulxLang.SinCatalogo3Apps =
+            "O catálogo está vazio: adicione apps em ulxCatalogo3Apps.kt"
+        ulxLang.ErrorConsultaGitHub = "Não foi possível obter a última versão do GitHub"
+        ulxLang.ErrorDescarga = "O download falhou"
+        ulxLang.ErrorTipoPaquete = "Este tipo de pacote ainda não é suportado"
+        // Aviso de terceiros, aviso legal, licenças e desinstalação
+        ulxLang.AppsTercerosAviso =
+            "Apps de terceiros: descarregadas do GitHub, não são afiliadas nem revistas pelo LinuxHelm."
+        ulxLang.AvisoLegal = "Aviso legal"
+        ulxLang.AvisoLegalCuerpo =
+            "Estas são aplicações de terceiros: o LinuxHelm apenas as descarrega do repositório " +
+                "oficial indicado no catálogo e as executa no seu computador. Não as desenvolve, " +
+                "não as revista e não tem qualquer afiliação com os autores. Cada programa é " +
+                "distribuído sob a licença do seu projeto (indicada abaixo); cumprir a licença é " +
+                "da sua responsabilidade. São fornecidas como estão, sem qualquer garantia: o " +
+                "LinuxHelm não se responsabiliza por danos, perda de dados ou qualquer outro " +
+                "problema decorrente do seu uso. As marcas e os nomes pertencem aos respectivos " +
+                "proprietários."
+        ulxLang.Licencias = "Licença de cada app do catálogo:"
+        ulxLang.Licencia = "Licença"
+        ulxLang.LicenciaNoInformada = "não indicada"
+        // Desinstalar uma app
+        ulxLang.Eliminar = "Eliminar"
+        ulxLang.EliminarConfirmar =
+            "Remover esta app do seu computador? A pasta e os ficheiros em 3apps/ são apagados; " +
+                "pode reinstalá-la quando quiser."
+        ulxLang.Eliminada = "App removida."
+        ulxLang.ErrorEliminar = "Não foi possível apagar a pasta da app."
     }
 
     /**

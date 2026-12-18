@@ -20,6 +20,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import com.example.linuxhelm.ui.compose.Pantalla
 import com.example.linuxhelm.ui.compose.RailNavegacion
+import com.example.linuxhelm.ui.compose.Screen3Apps
 import com.example.linuxhelm.ui.compose.ScreenConfiguracion
 import com.example.linuxhelm.ui.compose.ScreenInfo
 import com.example.linuxhelm.ui.compose.ScreenLanzadores
@@ -107,6 +108,7 @@ fun App() {
                                 Pantalla.Principal -> ScreenPrincipal()
                                 Pantalla.Info -> ScreenInfo()
                                 Pantalla.Lanzadores -> ScreenLanzadores()
+                                Pantalla.Apps -> Screen3Apps()
                                 Pantalla.Tools -> ScreenTools()
                                 Pantalla.Configuracion -> ScreenConfiguracion()
                             }
