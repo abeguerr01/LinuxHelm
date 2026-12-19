@@ -118,7 +118,6 @@ data class AppCatalogo(
  * solo pone su tarjeta en error, no afecta al resto.
  */
 val catalogo3Apps: List<AppCatalogo> = listOf(
-    // ── Ejemplo (descomenta para probar con bauh) ──────────────
     AppCatalogo(
          id = "bauh",
          repo = "vinifmor/bauh",

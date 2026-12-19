@@ -191,6 +191,11 @@ notice that these are **third-party apps** plus a **Legal notice** button openin
 a dialog with the full legal text and the licence of every program in the
 catalogue.
 
+The **repo** on each row is a **hyperlink**: `owner/name` becomes
+`https://github.com/owner/name` (`urlRepositorio()`, which keeps an absolute URL
+when the catalogue provides one) and clicking it opens the project page in the
+default browser.
+
 **Reload** queries GitHub again (otherwise the 30-minute cache is used). If there
 is no network and no cache either, the row reports the error. With an empty
 catalogue — the one that ships by default — the screen shows a message with the
@@ -329,7 +334,7 @@ other way around, so testing the logic requires opening no window at all.
 | `ScreenPrincipal.kt` | Home menu |
 | `ScreenInfo.kt` | Disks, packages, machine and health checks |
 | `ScreenLanzadores.kt` | `.desktop` launchers: create, list, edit and delete |
-| `Screen3Apps.kt` | Third-party apps: notice banner + legal dialog listing the licences, rows with state and licence, install/update/run/**remove** buttons (with confirmation) and progress bar |
+| `Screen3Apps.kt` | Third-party apps: notice banner + legal dialog listing the licences, rows with state and licence, linked repo, install/update/run/**remove** buttons (with confirmation) and progress bar |
 | `ScreenTools.kt` | Script list: run, add, remove and their dialogs |
 | `ScreenConfiguracion.kt` | Language, theme and scale |
 
@@ -347,7 +352,7 @@ other way around, so testing the logic requires opening no window at all.
 | `ulxDespliegue.kt` | **File creation/moves at startup** (base write paths for everything the app writes to disk) | Base write paths (`configDir`, `tools/`, `3apps/`, staging), `seedSystemTools()` (deploys `ulxTools/` on every launch: extract → discover → copy with `+x` → prune), `extractResourceTree()` (tree from disk in dev or from inside the packaged JAR), `herramientaEnTools()` |
 | `ulxSystemTools.kt` | Tool discovery (pure, testable functions; **read-only**) | Recursive `discoverTools()`, `findMainExecutable()`, minimal JSON parsers (`jsonStringField` / `jsonBoolField`) |
 | `ulxCatalogo3Apps.kt` | **Editable catalogue** of third-party apps: the only file the user touches to add programs | `catalogo3Apps` (a list of `AppCatalogo`: `id`, `repo` as `owner/name`, `patronAsset` (regex), `tipo`, `nombre`, `descripcion`, `licencia` (SPDX) and optional `selectorAsset`); sample bauh entry |
-| `ulx3Apps.kt` | Logic of the Third-party apps screen (GitHub) | `consultarUltimaRelease()` (GitHub API with a 30-min cache, stale cache as a safety net), `parseReleaseGitHub()`, `elegirAsset()` (regex or `selectorAsset`), `estado3Apps()` (NotInstalled/Installed/UpdateAvailable), `descargarYInstalar()` (`.part` → `+x` → `instalada.json` → `limpiarVersionesAnteriores()`, which deletes the previous version because the asset name embeds it), `desinstalarApp()` (deletes the whole `3apps/<id>/` folder without touching the cache), `ejecutarApp()` (retry with `APPIMAGE_EXTRACT_AND_RUN=1`) |
+| `ulx3Apps.kt` | Logic of the Third-party apps screen (GitHub) | `consultarUltimaRelease()` (GitHub API with a 30-min cache, stale cache as a safety net), `parseReleaseGitHub()`, `elegirAsset()` (regex or `selectorAsset`), `estado3Apps()` (NotInstalled/Installed/UpdateAvailable), `descargarYInstalar()` (`.part` → `+x` → `instalada.json` → `limpiarVersionesAnteriores()`, which deletes the previous version because the asset name embeds it), `desinstalarApp()` (deletes the whole `3apps/<id>/` folder without touching the cache), `urlRepositorio()` (URL of the repository page, for the row's hyperlink), `ejecutarApp()` (retry with `APPIMAGE_EXTRACT_AND_RUN=1`) |
 | `ulxSysInfo.kt` | Machine data (the Machine card on Information) | Pure parsers for `/proc` (cpuinfo, meminfo, uptime, loadavg), `/etc/os-release` and the thermal zones in `/sys/class/thermal`; `leerEquipo()`, `formatUptime()`, `formatRam()` |
 | `ulxSettings.kt` | Global settings (language, theme, scale) with an in-memory cache | `loadAndApply()` before the first paint (no flicker); the scale is observable and rescales the UI live |
 | `ulxLang.kt` / `ulxLangManager.kt` | UI strings (i18n: EN, ES, ZH, PT) | `applySaved(lang)` + `setEnglish()` / `setSpanish()` / `setChinese()` / `setPortuguese()` |
@@ -572,4 +577,4 @@ metadata and deployment), `BarraScrollTest` (scrollbar drag maths), `UlxDesktopT
 (`.desktop` parsing/rewriting, XDG icon resolution and real PNG/SVG decoding) and
 `Ulx3AppsTest` (GitHub release parsers, asset selection via regex or
 `selectorAsset`, install states, reading of `3apps/`, previous-version cleanup
-and uninstall — all without network). 86 tests in total.
+and uninstall — all without network). 88 tests in total.

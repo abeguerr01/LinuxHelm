@@ -73,7 +73,23 @@ que no podamos testear.
 
 ## 3. Panel de servicios systemd
 
-**Estado:** pendiente · **Esfuerzo:** medio · **Riesgo:** bajo
+**Estado:** pendiente → **aplazado por el usuario a la siguiente versión** (19-dic-2026) ·
+**Esfuerzo:** medio · **Riesgo:** bajo
+
+Se valoró para esta versión y se descartó a favor de cerrar lo demás. Lo que se
+sabe de la evaluación, por si se retoma:
+
+- La parte **solo lectura** no necesita raíz: `systemctl list-units --type=service
+  --all --no-legend --plain`, `systemctl --failed` y `systemctl --user …`. Con el
+  patrón de parsers puros + tests ya usado en `ulxSysInfo.kt`/`ulxDesktop.kt`,
+  sería esfuerzo **bajo**.
+- Las acciones sí: unidades de **usuario** directo; unidades de **sistema** con
+  `pkexec` + confirmación (mecanismo ya montado en la pantalla Lanzadores).
+- El parser de unidades fallidas lo aprovecharía además el **#6 «Vigilante»**.
+- Alternativa descartada: instalar una app existente de GitHub desde la pantalla
+  3apps (p. ej. `mfat/systemd-pilot`, GPL-3, o `plrigaux/sysd-manager`). Se valora
+  como complemento, no como sustituto: es la interfaz de otro, la mayoría son TUI
+  o Python y no todas traen un asset instalable en sus releases.
 
 - Arrancar/parar/habilitar/deshabilitar unidades: `systemctl --user` (sin raíz)
   y de sistema vía `pkexec`.
@@ -138,6 +154,8 @@ solo lectura)
 
 - [x] ¿Cuál hacemos primero? → probamos **1 — asociaciones por defecto**: descartado por el
       usuario (revertido); después **5 — gestor de lanzadores `.desktop`**: implementado
+- [x] ¿El panel de systemd entra en esta versión? → **no**: el usuario lo aplaza a la
+      siguiente (19-dic-2026)
 - [ ] ¿La de paquetes va como pantalla nueva en el rail o como sección dentro de Información?
 - [ ] ¿El "Vigilante" es una pantalla o un estado en la pantalla principal?
 - [ ] ¿Movemos de una vez `ScreenInfo.kt` a `ulxLib` (la excepción anotada en el README)

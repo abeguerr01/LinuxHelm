@@ -234,6 +234,11 @@ si no está informada, aparece en ámbar como «no informada»). Arriba de todo 
 un aviso de que son **apps de terceros** y el botón **Aviso legal**, que abre un
 diálogo con el texto legal completo y la licencia de cada programa del catálogo.
 
+El **repo** de cada fila es un **hipervínculo**: `owner/nombre` se convierte en
+`https://github.com/owner/nombre` (`urlRepositorio()`, que respeta una URL
+absoluta si el catálogo la trae) y al pulsarlo se abre la página del proyecto en
+el navegador por defecto.
+
 **Recargar** vuelve a consultar GitHub (si no, se usa la caché de 30 minutos). Si
 no hay red y tampoco hay caché, la fila avisa del error. Con el catálogo vacío —
 el que viene de serie—, la pantalla muestra un mensaje con las instrucciones para
@@ -375,7 +380,7 @@ nunca al revés, así que probar la lógica no requiere abrir ninguna ventana.
 | `ScreenPrincipal.kt` | Menú principal |
 | `ScreenInfo.kt` | Discos, paquetes, equipo y chequeos de salud |
 | `ScreenLanzadores.kt` | Accesos directos `.desktop`: crear, listar, editar y borrar |
-| `Screen3Apps.kt` | Apps de terceros: banner de aviso + diálogo legal con las licencias, filas con estado y licencia, botones instalar/actualizar/ejecutar/**eliminar** (con confirmación) y barra de progreso |
+| `Screen3Apps.kt` | Apps de terceros: banner de aviso + diálogo legal con las licencias, filas con estado y licencia, repo enlazado, botones instalar/actualizar/ejecutar/**eliminar** (con confirmación) y barra de progreso |
 | `ScreenTools.kt` | Lista de scripts: ejecutar, añadir, quitar y sus diálogos |
 | `ScreenConfiguracion.kt` | Idioma, tema y escala |
 
@@ -401,7 +406,7 @@ nunca al revés, así que probar la lógica no requiere abrir ninguna ventana.
 | `ulxDespliegue.kt` | **Creación y movimiento de ficheros al arrancar** (rutas base de todo lo que la app escribe en disco) | Rutas base de escritura (`configDir`, `tools/`, `3apps/`, staging), `seedSystemTools()` (despliega `ulxTools/` en cada arranque: extraer → descubrir → copiar con `+x` → podar), `extractResourceTree()` (árbol desde disco en dev o desde dentro del JAR empaquetado), `herramientaEnTools()` |
 | `ulxSystemTools.kt` | Descubrimiento de herramientas (funciones puras, testeables; **solo lectura**) | `discoverTools()` recursivo, `findMainExecutable()`, parsers JSON mínimos (`jsonStringField` / `jsonBoolField`) |
 | `ulxCatalogo3Apps.kt` | **Catálogo editable** de apps de terceros: el único fichero que toca el usuario para añadir programas | `catalogo3Apps` (lista de `AppCatalogo`: `id`, `repo` `owner/nombre`, `patronAsset` (regex), `tipo`, `nombre`, `descripcion`, `licencia` (SPDX) y `selectorAsset` opcional); entrada de ejemplo de bauh |
-| `ulx3Apps.kt` | Lógica de la pantalla Apps de terceros (GitHub) | `consultarUltimaRelease()` (API de GitHub con caché de 30 min y caché vieja como red de seguridad), `parseReleaseGitHub()`, `elegirAsset()` (regex o `selectorAsset`), `estado3Apps()` (NoInstalada/Instalada/Actualizable), `descargarYInstalar()` (`.part` → `+x` → `instalada.json` → `limpiarVersionesAnteriores()`, que borra la versión anterior porque el asset lleva la versión en el nombre), `desinstalarApp()` (borra `3apps/<id>/` entera sin tocar la caché), `ejecutarApp()` (reintento con `APPIMAGE_EXTRACT_AND_RUN=1`) |
+| `ulx3Apps.kt` | Lógica de la pantalla Apps de terceros (GitHub) | `consultarUltimaRelease()` (API de GitHub con caché de 30 min y caché vieja como red de seguridad), `parseReleaseGitHub()`, `elegirAsset()` (regex o `selectorAsset`), `estado3Apps()` (NoInstalada/Instalada/Actualizable), `descargarYInstalar()` (`.part` → `+x` → `instalada.json` → `limpiarVersionesAnteriores()`, que borra la versión anterior porque el asset lleva la versión en el nombre), `desinstalarApp()` (borra `3apps/<id>/` entera sin tocar la caché), `urlRepositorio()` (URL de la página del repo, para el hipervínculo de la fila), `ejecutarApp()` (reintento con `APPIMAGE_EXTRACT_AND_RUN=1`) |
 | `ulxSysInfo.kt` | Datos del equipo (tarjeta Equipo de Información) | Parsers puros de `/proc` (cpuinfo, meminfo, uptime, loadavg), `/etc/os-release` y térmicas de `/sys/class/thermal`; `leerEquipo()`, `formatUptime()`, `formatRam()` |
 | `ulxDesktop.kt` | Gestor de accesos directos `.desktop` (pantalla Lanzadores) | `parseLanzador()`, `aplicarEdicion()` (reescribe solo `[Desktop Entry]`), `cargarLanzadores()` (usuario → sistema → Flatpak), `guardarEdicion()`, `borrarLanzador()` (usuario directo / sistema con `pkexec`); iconos: `rutaIconoCacheada()` (prioridad de `X-Icon-Path=`), `temaIconoActivo()` (tema del escritorio desde GTK/KDE), `resolverRutaIcono()` (XDG + temas en orden activo → hicolor → resto, con caché de resultados **y** de listados por directorio — `limpiarCacheListadosIconos()` al recargar—) y `cargarIconoBitmap()` (PNG/JPEG… y SVG rasterizado con skia) |
 | `ulxSettings.kt` | Ajustes globales (idioma, tema, escala) con caché en memoria | `loadAndApply()` antes del primer pintado (sin parpadeo); la escala es observable y reescala la UI en caliente |
@@ -648,4 +653,4 @@ y decodificación real de PNG/SVG, prioridad de `X-Icon-Path`, orden de temas
 activo → hicolor → resto, lectura del tema activo de GTK/KDE e invalidación de la
 caché de listados) y `Ulx3AppsTest` (parsers de releases de GitHub, selección del
 asset por regex o `selectorAsset`, estados de instalación, lectura de `3apps/`,
-limpieza de versiones anteriores y desinstalación — sin red). En total, 86 tests.
+limpieza de versiones anteriores y desinstalación — sin red). En total, 88 tests.
