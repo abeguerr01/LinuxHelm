@@ -121,6 +121,16 @@ Los formatos de empaquetado configurados son `.deb` y `.rpm`
 `packageAppImage`. El paquete es autocontenido: trae su propio JRE y las herramientas
 incluidas viajan **dentro del JAR** (ver [Apartado técnico](#apartado-técnico)).
 
+Ese JRE es una **imagen jlink recortada**, y Compose Desktop solo empaqueta 7 módulos
+por defecto (`java.base`, `java.desktop`, `java.xml`, `java.prefs`, `java.logging`,
+`java.datatransfer`, `jdk.crypto.ec`). El resto se añade con `modules(...)` en
+`desktopApp/build.gradle.kts`; hoy van ahí `java.sql` (SQLite, la persistencia) y
+`java.net.http` (`HttpClient`, con el que la pantalla Apps consulta GitHub). **Síntoma
+de que falta un módulo:** `NoClassDefFoundError: java/…` al ejecutar el `.tar.gz`, el
+`.AppImage`, el `.deb` o el `.rpm`, pero **no** desde el `.jar` ni con
+`:desktopApp:run` —esos usan el Java completo del sistema—. La solución es añadir el
+módulo ahí y volver a empaquetar.
+
 El **`.tar.gz` se instala solo en el menú de aplicaciones**. Al extraerlo y ejecutar
 `Linux Helm/bin/Linux Helm`, el propio lanzador escribe
 `~/.local/share/applications/linuxhelm.desktop` —con rutas absolutas a esa copia, sin

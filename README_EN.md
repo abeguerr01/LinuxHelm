@@ -116,6 +116,16 @@ plus the custom `packageTarGz` and `packageAppImage` tasks. The package is
 self-contained: it ships its own JRE and
 the bundled tools travel **inside the JAR** (see [Technical section](#technical-section)).
 
+That JRE is a **trimmed jlink image**, and Compose Desktop only packages 7 modules by
+default (`java.base`, `java.desktop`, `java.xml`, `java.prefs`, `java.logging`,
+`java.datatransfer`, `jdk.crypto.ec`). Any extra module goes into `modules(...)` in
+`desktopApp/build.gradle.kts`; today it carries `java.sql` (SQLite, persistence) and
+`java.net.http` (`HttpClient`, used by the Apps screen to query GitHub). **Symptom of
+a missing module:** `NoClassDefFoundError: java/…` when running the `.tar.gz`, the
+`.AppImage`, the `.deb` or the `.rpm`, but **not** from the `.jar` or
+`:desktopApp:run` —those use the full system Java—. The fix is adding the module
+there and packaging again.
+
 The **`.tar.gz` installs itself into the application menu**. Extract it and run
 `Linux Helm/bin/Linux Helm`: the launcher itself writes
 `~/.local/share/applications/linuxhelm.desktop` — with absolute paths to that copy,
@@ -168,6 +178,43 @@ On launch you see the menu with three buttons: **Information**, **Tools** and
   dependencies) and shows CPU (model and cores), load average, RAM used/total,
   temperatures (CPU/NVMe when a sensor exists), uptime, kernel, distribution and
   desktop. Whatever the system does not provide simply is not drawn.
+
+### Launchers
+
+Manager of the application menu's shortcuts (`.desktop` files). The list merges
+`~/.local/share/applications`, `/usr/share/applications`, `/usr/local/share` and the
+Flatpak exports —with a search box filtering by name, comment or command— and every
+row shows the **icon** its shortcut points to: first the `X-Icon-Path=` value when the
+file provides one (a literal path to the file, as JetBrains `.desktop` files do), then
+the `Icon=` resolved following the desktop's own order —**active theme** (read from the
+GTK/KDE config) → `hicolor` (the spec's reserved namespace, where apps install theirs)
+→ any other installed theme— prioritising vectors and large sizes, with PNGs and SVGs
+rasterised at 128 px so they stay sharp at any scale. **If the active theme is missing
+nothing breaks**: the chain simply continues with the next entry; if no icon exists
+anywhere, the row falls back to the name's initial. A label marks each entry as
+**User** or **System**.
+
+The search is optimised for large lists (hundreds of shortcuts): the file's **name**
+is compared before running `stat()` on it, and each directory listing is cached for
+the session, so resolving every icon on the screen costs a few seconds of CPU **in
+total** instead of re-reading the theme tree (~110,000 entries) once per icon. When
+the list is reloaded those listings are cleared (`limpiarCacheListadosIconos()`) so
+icons created mid-session show up.
+
+- **Create** launches the bundled `ulxDotDesktopCreator` tool (the same one shipped in
+  the `ulxTools/` folder, with its own window). If for some reason the tool is not
+  deployed, the button shows the **"No se encontró la herramienta de creación"**
+  notice instead of failing silently.
+- **Edit**: changes Name, Comment, Command, Icon and Categories. Only those five keys
+  of `[Desktop Entry]` are rewritten: the rest of the file (comments, `[Desktop
+  Action …]` sections) stays **byte for byte** identical. Changes to system files also
+  go through `pkexec`.
+- **Delete**: only the shortcut, **never** the application it points to. The user's
+  one is deleted directly; the system's, with `pkexec` and a prior warning.
+
+After each operation the menu cache is refreshed (`update-desktop-database`) so the
+change shows up immediately; if that command is not installed, the menu only learns
+about it on the next login.
 
 ### Apps
 
@@ -530,6 +577,18 @@ no double scaling. It is observable, so the change is live.
   dialogs use the app palette instead of M3's default purple.
 - Semantic colors (`exito`/success, `aviso`/warning, `error`, `desconocido`/unknown)
   drive the disk health traffic lights.
+
+### Scrolls with a visible bar
+
+Any area whose content might not fit the window —a whole screen, panels with
+`heightIn(max = …)` and **dialog bodies**— uses `ColumnConBarra`
+(`ui/ulxComponentes/BarraScroll.kt`): a drop-in replacement for `Column` that
+takes the same modifier (with its own `verticalScroll(state)` inside, so the scroll
+behaviour does not change) and overlays a scrollbar on the right edge. The bar
+**only appears when the content overflows**, can be dragged with the mouse (the
+wheel already drives the normal scroll) and uses the `ulxColor` palette, so it
+follows the theme. It is hand-drawn in `commonMain`: Compose Multiplatform's native
+`VerticalScrollbar` lives in `skikoMain` and is not visible from the screens.
 
 ### Internationalization
 

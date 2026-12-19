@@ -41,10 +41,12 @@ compose.desktop {
             // empaqueta 7 módulos por defecto (java.base, java.desktop, java.xml,
             // java.prefs, java.logging, java.datatransfer, jdk.crypto.ec) y sin
             // java.sql la app revienta al abrir SQLite con
-            // NoClassDefFoundError: java/sql/Driver — bug que solo aparece en
-            // los formatos con JRE propio (.deb/.rpm/.AppImage/tar.gz), nunca
+            // NoClassDefFoundError: java/sql/Driver; sin java.net.http, la sección
+            // 3apps revienta al consultar GitHub con NoClassDefFoundError:
+            // java/net/http/HttpClient (ulx3Apps.kt). Los dos bugs solo aparecen
+            // en los formatos con JRE propio (.deb/.rpm/.AppImage/tar.gz), nunca
             // con run ni el uber-jar (usan el Java completo del sistema).
-            modules("java.sql")
+            modules("java.sql", "java.net.http")
             description = "Linux Helm - lanzador de scripts y panel de información del sistema"
             vendor = "LinuxHelm"
             linux {
