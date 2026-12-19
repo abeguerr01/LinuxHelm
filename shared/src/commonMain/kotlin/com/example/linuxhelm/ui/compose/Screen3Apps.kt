@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.linuxhelm.ui.ulxComponentes.ColumnConBarra
+import com.example.linuxhelm.ui.ulxComponentes.DialogoAviso
 import com.example.linuxhelm.ui.ulxLib.AppCatalogo
 import com.example.linuxhelm.ui.ulxLib.Estado3Apps
 import com.example.linuxhelm.ui.ulxLib.Instalacion3Apps
@@ -66,6 +67,9 @@ import com.example.linuxhelm.ui.ulxLib.ulxColor
 import com.example.linuxhelm.ui.ulxLib.ulxLang
 import com.example.linuxhelm.ui.ulxLib.urlRepositorio
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -103,31 +107,19 @@ fun Screen3Apps() {
      * Consulta el catálogo y monta las filas (IO). Con [forzar] se salta la
      * caché de GitHub (botón "Recargar"); sin él, abrir la pantalla no hace
      * petición si la caché tiene menos de 30 min.
+     *
+     * Las apps se consultan **en paralelo**: con N repos solo se espera al
+     * más lento, en vez de sumar N peticiones (y N timeouts) una detrás de
+     * otra. Cada fila se monta sola, así que un repo caído no toca al resto.
      */
     fun recargar(forzar: Boolean = false) {
         cargando = true
         scope.launch {
             val resultado = withContext(Dispatchers.IO) {
-                catalogo3Apps.map { app ->
-                    val release = try {
-                        consultarUltimaRelease(app, forzar)
-                    } catch (e: Exception) {
-                        null
-                    }
-                    val instalacion = try {
-                        leerInstalacion(app)
-                    } catch (e: Exception) {
-                        Instalacion3Apps(null, null)
-                    }
-                    FilaApps(
-                        app = app,
-                        release = release,
-                        instalado = instalacion.ejecutable != null,
-                        version = instalacion.version,
-                        // Solo es error de consulta si además no hay caché
-                        // con la que mostrar la última versión conocida.
-                        error = if (release == null) ulxLang.ErrorConsultaGitHub else null
-                    )
+                coroutineScope {
+                    catalogo3Apps
+                        .map { app -> async { montarFila(app, forzar) } }
+                        .awaitAll()
                 }
             }
             filas = resultado
@@ -309,20 +301,11 @@ fun Screen3Apps() {
     }
 
     // ===== Aviso (descarga fallida / fallo al ejecutar / borrado) =====
-    aviso?.let { mensaje ->
-        AlertDialog(
-            onDismissRequest = { aviso = null },
-            title = { Text(ulxLang.AppsTerceros) },
-            text = {
-                Text(mensaje)
-            },
-            confirmButton = {
-                TextButton(onClick = { aviso = null }) {
-                    Text(ulxLang.Cerrar)
-                }
-            }
-        )
-    }
+    DialogoAviso(
+        mensaje = aviso,
+        titulo = ulxLang.AppsTerceros,
+        onCerrar = { aviso = null }
+    )
 
     // ===== Confirmación de borrado (desinstalar) =====
     confirmarEliminar?.let { fila ->
@@ -401,6 +384,35 @@ private data class FilaApps(
     /** Mensaje de error de la consulta, si la hubo. */
     val error: String?
 )
+
+/**
+ * Monta la fila de una app: su última release de GitHub (o el error) y lo
+ * que hay instalado en su carpeta.
+ *
+ * Cualquier fallo se convierte en fila sin release en vez de propagarse, y
+ * un fallo de una app no afecta a las demás. Llamar desde `Dispatchers.IO`.
+ */
+private fun montarFila(app: AppCatalogo, forzar: Boolean): FilaApps {
+    val release = try {
+        consultarUltimaRelease(app, forzar)
+    } catch (e: Exception) {
+        null
+    }
+    val instalacion = try {
+        leerInstalacion(app)
+    } catch (e: Exception) {
+        Instalacion3Apps(null, null)
+    }
+    return FilaApps(
+        app = app,
+        release = release,
+        instalado = instalacion.ejecutable != null,
+        version = instalacion.version,
+        // Solo es error de consulta si además no hay caché con la que
+        // mostrar la última versión conocida.
+        error = if (release == null) ulxLang.ErrorConsultaGitHub else null
+    )
+}
 
 /**
  * Tarjeta de una app del catálogo: icono inicial, nombre + insignia de
@@ -514,22 +526,22 @@ private fun FilaAppTercero(
             // Barra de progreso mientras dura la descarga
             if (progreso != null) {
                 Spacer(modifier = Modifier.height(6.dp))
+                // Mismo trazado y mismos colores en los dos modos: solo cambia
+                // si se conoce el porcentaje (determinada) o no (indeterminada).
+                val barra = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
                 if (progreso >= 0) {
                     LinearProgressIndicator(
                         progress = { progreso / 100f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
+                        modifier = barra,
                         color = ulxColor.primario,
                         trackColor = ulxColor.div2
                     )
                 } else {
                     LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
+                        modifier = barra,
                         color = ulxColor.primario,
                         trackColor = ulxColor.div2
                     )
@@ -546,41 +558,33 @@ private fun FilaAppTercero(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // Botones a la derecha; mientras descarga, ninguno activo
+        // Botones a la derecha; mientras descarga, ninguno activo.
+        // "Instalar" y "Actualizar" son el mismo botón con otra etiqueta, así
+        // que se decide UNA sola vez si toca pintarlo: de ahí sale también la
+        // separación con los de abajo (antes esta condición estaba calculada
+        // dos veces, en el `when` y en el `Spacer`).
         Column(horizontalAlignment = Alignment.End) {
-            if (fila.release != null && progreso == null) {
-                when (estado) {
-                    Estado3Apps.NoInstalada -> Button(onClick = onInstalar) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(ulxLang.Instalar)
-                    }
+            val instalarVisible = progreso == null && fila.release != null &&
+                estado != Estado3Apps.Instalada
 
-                    Estado3Apps.Actualizable -> Button(onClick = onInstalar) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(ulxLang.Actualizar)
-                    }
-
-                    Estado3Apps.Instalada -> { /* sin acción de instalación */ }
+            if (instalarVisible) {
+                Button(onClick = onInstalar) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        if (estado == Estado3Apps.Actualizable) ulxLang.Actualizar
+                        else ulxLang.Instalar
+                    )
                 }
             }
 
             if (fila.instalado) {
-                // Separación si arriba se pintó el botón de instalar/actualizar
-                if (progreso == null && fila.release != null &&
-                    estado != Estado3Apps.Instalada
-                ) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                }
+                if (instalarVisible) Spacer(modifier = Modifier.height(4.dp))
+
                 OutlinedButton(onClick = onEjecutar, enabled = progreso == null) {
                     Icon(
                         imageVector = Icons.Default.PlayArrow,

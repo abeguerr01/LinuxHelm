@@ -82,51 +82,48 @@ fun RailNavegacion(actual: Pantalla, onNavigate: (Pantalla) -> Unit) {
             state = scrollRail,
             modifier = Modifier.verticalScroll(scrollRail)
         ) {
-            ItemRail(
-                pantalla = Pantalla.Principal,
-                icono = Icons.Default.Home,
-                etiqueta = ulxLang.Inicio,
-                actual = actual,
-                onNavigate = onNavigate
-            )
-            ItemRail(
-                pantalla = Pantalla.Info,
-                icono = Icons.Default.Info,
-                etiqueta = ulxLang.Informacion,
-                actual = actual,
-                onNavigate = onNavigate
-            )
-            ItemRail(
-                pantalla = Pantalla.Lanzadores,
-                icono = Icons.AutoMirrored.Filled.List,
-                etiqueta = ulxLang.LanzadoresCorto,
-                actual = actual,
-                onNavigate = onNavigate
-            )
-            ItemRail(
-                pantalla = Pantalla.Apps,
-                icono = Icons.Default.ShoppingCart,
-                etiqueta = ulxLang.AppsTercerosCorto,
-                actual = actual,
-                onNavigate = onNavigate
-            )
-            ItemRail(
-                pantalla = Pantalla.Tools,
-                icono = Icons.Default.Build,
-                etiqueta = ulxLang.Herramientas,
-                actual = actual,
-                onNavigate = onNavigate
-            )
-            ItemRail(
-                pantalla = Pantalla.Configuracion,
-                icono = Icons.Default.Settings,
-                etiqueta = ulxLang.Configuracion,
-                actual = actual,
-                onNavigate = onNavigate
-            )
+            // Una entrada por pantalla: para sumar una pantalla nueva basta
+            // con una línea aquí (el otro sitio es el `when` de App()). Se
+            // reconstruye en cada recomposición para que las etiquetas sigan
+            // al idioma activo (ulxLang se reescribe al cambiar de idioma).
+            listOf(
+                EntradaRail(Pantalla.Principal, Icons.Default.Home, ulxLang.Inicio),
+                EntradaRail(Pantalla.Info, Icons.Default.Info, ulxLang.Informacion),
+                EntradaRail(
+                    Pantalla.Lanzadores,
+                    Icons.AutoMirrored.Filled.List,
+                    ulxLang.LanzadoresCorto
+                ),
+                EntradaRail(
+                    Pantalla.Apps,
+                    Icons.Default.ShoppingCart,
+                    ulxLang.AppsTercerosCorto
+                ),
+                EntradaRail(Pantalla.Tools, Icons.Default.Build, ulxLang.Herramientas),
+                EntradaRail(
+                    Pantalla.Configuracion,
+                    Icons.Default.Settings,
+                    ulxLang.Configuracion
+                ),
+            ).forEach { entrada ->
+                ItemRail(
+                    pantalla = entrada.pantalla,
+                    icono = entrada.icono,
+                    etiqueta = entrada.etiqueta,
+                    actual = actual,
+                    onNavigate = onNavigate
+                )
+            }
         }
     }
 }
+
+/** Entrada del rail: a qué pantalla lleva, con qué icono y qué etiqueta. */
+private data class EntradaRail(
+    val pantalla: Pantalla,
+    val icono: ImageVector,
+    val etiqueta: String
+)
 
 /**
  * Entrada del rail: icono + etiqueta siempre visible.

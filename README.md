@@ -239,7 +239,8 @@ El **repo** de cada fila es un **hipervínculo**: `owner/nombre` se convierte en
 absoluta si el catálogo la trae) y al pulsarlo se abre la página del proyecto en
 el navegador por defecto.
 
-**Recargar** vuelve a consultar GitHub (si no, se usa la caché de 30 minutos). Si
+**Recargar** vuelve a consultar GitHub (si no, se usa la caché de 30 minutos); las
+apps se consultan **en paralelo**, así que solo se espera al repo más lento. Si
 no hay red y tampoco hay caché, la fila avisa del error. Con el catálogo vacío —
 el que viene de serie—, la pantalla muestra un mensaje con las instrucciones para
 añadir la primera app.
@@ -359,7 +360,7 @@ LinuxHelm/
 │       │   │   ├── Screen3Apps.kt         # Apps de terceros (GitHub)
 │       │   │   ├── ScreenTools.kt         # Lanzador de scripts
 │       │   │   └── ScreenConfiguracion.kt # Idioma, tema y escala
-│       │   ├── ulxComponentes/        # MenuSelector, Grafica y BarraScroll (scrollbar)
+│       │   ├── ulxComponentes/        # MenuSelector, Grafica, BarraScroll (scrollbar) y DialogoAviso
 │       │   └── ulxLib/                # Toda la lógica (ver Mapa de módulos)
 │       └── composeResources/          # logo, etc.
 ├── ulxTools/              # Herramientas del sistema (ver ulxTools/README.md)
@@ -396,6 +397,7 @@ nunca al revés, así que probar la lógica no requiere abrir ninguna ventana.
 | `MenuSelector.kt` | Desplegable genérico de los ajustes (tema, idioma, escala) |
 | `Grafica.kt` | `Grafica` (curva) y `TarjetaGrafica` (tarjeta con curva) del dashboard |
 | `BarraScroll.kt` | `ColumnConBarra`: sustituto de `Column` con scrollbar vertical propia (ver «Scrolls con barra») |
+| `DialogoAviso.kt` | `DialogoAviso`: diálogo de aviso estándar (título + mensaje con scroll y tope de 300 dp + **Cerrar**); lo usan Lanzadores y 3apps, que antes lo tenían duplicado |
 
 **`ui/ulxLib/` — Lógica:**
 

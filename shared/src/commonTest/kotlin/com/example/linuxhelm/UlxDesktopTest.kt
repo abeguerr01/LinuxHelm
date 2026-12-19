@@ -454,7 +454,7 @@ class UlxDesktopTest {
             ImageIO.write(imagen, "png", tmp)
             val bitmap = cargarIconoBitmap(tmp.absolutePath)
             assertNotNull(bitmap, "el PNG debería decodificarse")
-            assertEquals(4, bitmap!!.width)
+            assertEquals(4, bitmap.width)
             assertEquals(4, bitmap.height)
         } finally {
             tmp.delete()
@@ -475,7 +475,7 @@ class UlxDesktopTest {
             // Siempre 128 px en el lado largo: el tamaño natural de un SVG no
             // son píxeles (el viewBox está en unidades del documento) y salir
             // a 16 px hacía el icono gigante y borroso al escalarlo a 36 dp.
-            assertEquals(128, bitmap!!.width)
+            assertEquals(128, bitmap.width)
             assertEquals(128, bitmap.height)
 
             // Proporción no cuadrada: 32×16 → 128×64
@@ -485,7 +485,7 @@ class UlxDesktopTest {
             )
             val apaisadoBmp = cargarIconoBitmap(apaisado.absolutePath)
             assertNotNull(apaisadoBmp, "el SVG apaisado debería rasterizarse")
-            assertEquals(128, apaisadoBmp!!.width)
+            assertEquals(128, apaisadoBmp.width)
             assertEquals(64, apaisadoBmp.height)
         } finally {
             cuadrado.delete()

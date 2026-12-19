@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.linuxhelm.ui.ulxComponentes.ColumnConBarra
+import com.example.linuxhelm.ui.ulxComponentes.DialogoAviso
 import com.example.linuxhelm.ui.ulxLib.CamposEdicion
 import com.example.linuxhelm.ui.ulxLib.EntradaDesktop
 import com.example.linuxhelm.ui.ulxLib.ResultadoOperacion
@@ -439,30 +440,12 @@ fun ScreenLanzadores() {
         )
     }
 
-
     // ===== Aviso (resultado de crear/guardar/borrar) =====
-    aviso?.let { mensaje ->
-        AlertDialog(
-            onDismissRequest = { aviso = null },
-            title = { Text(ulxLang.Lanzadores) },
-            text = {
-                val avisoScroll = rememberScrollState()
-                ColumnConBarra(
-                    state = avisoScroll,
-                    modifier = Modifier
-                        .heightIn(max = 300.dp)
-                        .verticalScroll(avisoScroll)
-                ) {
-                    Text(mensaje)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { aviso = null }) {
-                    Text(ulxLang.Cerrar)
-                }
-            }
-        )
-    }
+    DialogoAviso(
+        mensaje = aviso,
+        titulo = ulxLang.Lanzadores,
+        onCerrar = { aviso = null }
+    )
 }
 
 /** Colores de los campos de texto de los diálogos (paleta de la app). */

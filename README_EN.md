@@ -196,7 +196,8 @@ The **repo** on each row is a **hyperlink**: `owner/name` becomes
 when the catalogue provides one) and clicking it opens the project page in the
 default browser.
 
-**Reload** queries GitHub again (otherwise the 30-minute cache is used). If there
+**Reload** queries GitHub again (otherwise the 30-minute cache is used); the apps
+are queried **in parallel**, so only the slowest repository is waited for. If there
 is no network and no cache either, the row reports the error. With an empty
 catalogue — the one that ships by default — the screen shows a message with the
 instructions to add the first app.
@@ -313,7 +314,7 @@ LinuxHelm/
 │       │   │   ├── Screen3Apps.kt         # Third-party apps (GitHub)
 │       │   │   ├── ScreenTools.kt         # Script launcher
 │       │   │   └── ScreenConfiguracion.kt # Language, theme and scale
-│       │   ├── ulxComponentes/        # MenuSelector (generic settings dropdown)
+│       │   ├── ulxComponentes/        # MenuSelector, Grafica, BarraScroll and DialogoAviso
 │       │   └── ulxLib/                # All the logic (see Map of modules)
 │       └── composeResources/          # logo, etc.
 ├── ulxTools/              # System tools (see ulxTools/README.md)

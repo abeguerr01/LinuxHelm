@@ -63,6 +63,9 @@ private const val ARCHIVO_INSTALADA = "instalada.json"
 /** Caducidad de la caché de releases en disco (30 min). */
 private const val TTL_CACHE_MS = 30L * 60L * 1000L
 
+/** User-Agent de las peticiones: GitHub devuelve 403 si no se manda. */
+private const val USER_AGENT = "LinuxHelm"
+
 // ==================================================
 // ===== Parseo de la respuesta de GitHub ==========
 // ==================================================
@@ -179,6 +182,22 @@ fun elegirAsset(app: AppCatalogo, release: ReleaseGitHub): AssetGitHub? =
         ?: elegirAssetPorPatron(release.assets, app.patronAsset)
 
 /**
+ * Compila [patron] del catálogo (búsqueda, mayúsculas indiferentes); patrón
+ * vacío o inválido → null.
+ *
+ * Se usa tanto al elegir el asset como al escanear la carpeta, para no
+ * repetir el mismo `try/catch` en los dos sitios.
+ */
+private fun compilarPatron(patron: String): Regex? {
+    if (patron.isBlank()) return null
+    return try {
+        Regex(patron, RegexOption.IGNORE_CASE)
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/**
  * Primer asset cuyo nombre cumple [patron] (búsqueda, no anclaje;
  * mayúsculas indiferentes). Patrón vacío o inválido → null.
  *
@@ -186,12 +205,7 @@ fun elegirAsset(app: AppCatalogo, release: ReleaseGitHub): AssetGitHub? =
  * descargable no sirve.
  */
 fun elegirAssetPorPatron(assets: List<AssetGitHub>, patron: String): AssetGitHub? {
-    if (patron.isBlank()) return null
-    val regex = try {
-        Regex(patron, RegexOption.IGNORE_CASE)
-    } catch (e: Exception) {
-        return null
-    }
+    val regex = compilarPatron(patron) ?: return null
     return assets.firstOrNull { regex.containsMatchIn(it.nombre) && it.url.isNotBlank() }
 }
 
@@ -233,20 +247,17 @@ fun leerInstalacion(app: AppCatalogo): Instalacion3Apps =
  * sin tocar el `~/.config` real.
  */
 fun leerInstalacion(app: AppCatalogo, carpeta: File): Instalacion3Apps {
-    val registrado = File(carpeta, ARCHIVO_INSTALADA).takeIf { it.isFile }?.let { f ->
+    // El manifiesto se abre y se lee UNA sola vez: de ese texto salen tanto
+    // el asset como la versión (antes se leía dos veces, una por campo).
+    val manifiesto = File(carpeta, ARCHIVO_INSTALADA).takeIf { it.isFile }?.let { f ->
         try {
-            jsonStringField(f.readText(), "asset")
+            f.readText()
         } catch (e: Exception) {
             null
         }
     }
-    val version = File(carpeta, ARCHIVO_INSTALADA).takeIf { it.isFile }?.let { f ->
-        try {
-            jsonStringField(f.readText(), "tag")
-        } catch (e: Exception) {
-            null
-        }
-    }
+    val registrado = manifiesto?.let { jsonStringField(it, "asset") }
+    val version = manifiesto?.let { jsonStringField(it, "tag") }
 
     // 1) El asset registrado en instalada.json
     val directo = registrado?.let { File(carpeta, it) }
@@ -255,11 +266,7 @@ fun leerInstalacion(app: AppCatalogo, carpeta: File): Instalacion3Apps {
     }
 
     // 2) Fallback: primer fichero que cumpla el patrón (colocado a mano)
-    val regex = if (app.patronAsset.isBlank()) null else try {
-        Regex(app.patronAsset, RegexOption.IGNORE_CASE)
-    } catch (e: Exception) {
-        null
-    }
+    val regex = compilarPatron(app.patronAsset)
     val escaneado = carpeta.listFiles()?.firstOrNull { f ->
         f.isFile &&
             !f.name.endsWith(".part") &&
@@ -404,7 +411,7 @@ private val http: HttpClient by lazy {
  */
 private fun descargarReleaseJSON(app: AppCatalogo): String? {
     val request = HttpRequest.newBuilder(URI.create("https://api.github.com/repos/${app.repo}/releases/latest"))
-        .header("User-Agent", "LinuxHelm")
+        .header("User-Agent", USER_AGENT)
         .header("Accept", "application/vnd.github+json")
         .timeout(Duration.ofSeconds(20))
         .GET()
@@ -449,7 +456,7 @@ fun descargarYInstalar(
     val temporal = File(carpeta, asset.nombre + ".part")
 
     val request = HttpRequest.newBuilder(URI.create(asset.url))
-        .header("User-Agent", "LinuxHelm")
+        .header("User-Agent", USER_AGENT)
         .GET()
         .build()
     val respuesta = try {
